@@ -15,7 +15,9 @@ runJob('sync-guillotine', async () => {
     return { message: 'No current season' };
   }
 
-  const errors = await syncActiveGuillotineLeagues(season.year);
+  const errors = await syncActiveGuillotineLeagues(season.year, {
+    trigger: 'hourly',
+  });
   for (const err of errors) {
     console.error(` - ${err}`);
   }

@@ -2,8 +2,14 @@ import type {
   GuillotineSleeperData,
   GuillotineSyncPlan,
   StoredGuillotineLeague,
+  StoredGuillotineWeek,
 } from './plan';
-import { departedOwners, planGuillotineSync, syncWeeks } from './plan';
+import {
+  chooseSyncMode,
+  departedOwners,
+  planGuillotineSync,
+  syncWeeks,
+} from './plan';
 import type {
   SleeperGuillotineRostersJson,
   SleeperMatchupJson,
@@ -106,6 +112,29 @@ function sleeperData(
   };
 }
 
+const storedWeek = (
+  week: number,
+  points: number,
+  extra: Partial<StoredGuillotineWeek> = {},
+): StoredGuillotineWeek => ({
+  week,
+  points,
+  players: ['p1'],
+  starters: ['s'],
+  starterProjections: [],
+  ...extra,
+});
+
+const storedTeam = (
+  rosterId: number,
+  weekScores: StoredGuillotineWeek[],
+): StoredGuillotineLeague['teams'][number] => ({
+  rosterId,
+  sleeperOwnerId: `owner-${rosterId}`,
+  sleeperDisplayName: `Stored ${rosterId}`,
+  weekScores,
+});
+
 function stored(
   extra: Partial<StoredGuillotineLeague> = {},
 ): StoredGuillotineLeague {
@@ -116,7 +145,7 @@ function stored(
       ['owner-2', 'user-2'],
       ['owner-3', 'user-3'],
     ]),
-    liveWeekScores: [],
+    teams: [],
     ...extra,
   };
 }
@@ -152,7 +181,14 @@ describe('planGuillotineSync', () => {
     const plan = planGuillotineSync(
       sleeperData({ projections: null, projectionError: 'timed out' }),
       stored({
-        liveWeekScores: [{ starters: ['live1', '0'], starterProjections: [9] }],
+        teams: [
+          storedTeam(1, [
+            storedWeek(3, 15, {
+              starters: ['live1', '0'],
+              starterProjections: [9],
+            }),
+          ]),
+        ],
       }),
     );
 
@@ -271,6 +307,108 @@ describe('planGuillotineSync', () => {
   });
 });
 
+describe('planGuillotineSync, Live-Week Sync', () => {
+  /**
+   * What a Live-Week Sync fetches for the league in sleeperData: weeks 2 and
+   * 3 only, and no users or draft.
+   */
+  const liveWeekData = (extra: Partial<GuillotineSleeperData> = {}) => {
+    const data = sleeperData({ users: [], ...extra });
+    data.matchups.delete(1);
+    return data;
+  };
+
+  /** What the last sync stored: weeks 1 and 2 for both chopped teams too. */
+  const storedTeams = () => [
+    storedTeam(1, [storedWeek(1, 100), storedWeek(2, 110)]),
+    storedTeam(2, [storedWeek(1, 90), storedWeek(2, 70)]),
+    storedTeam(3, [storedWeek(1, 80)]),
+  ];
+
+  it('replaces only the weeks it fetched, and leaves the draft alone', () => {
+    const plan = planGuillotineSync(
+      liveWeekData(),
+      stored({ teams: storedTeams() }),
+      'live-week',
+    );
+
+    expect(plan.replacedWeeks).toEqual([2, 3]);
+    expect(team(plan, 1).weekScores.map(w => [w.week, w.points])).toEqual([
+      [2, 110],
+      [3, 20],
+    ]);
+    expect(team(plan, 2).weekScores.map(w => w.week)).toEqual([2]);
+    expect(team(plan, 3).weekScores).toEqual([]);
+    expect(team(plan, 2).data.choppedWeek).toBe(2);
+    expect(team(plan, 2).data.finish).toBe(2);
+    expect(team(plan, 1).data).not.toHaveProperty('draftSlot');
+    expect(plan.league).not.toHaveProperty('sleeperDraftId');
+    expect(plan.draftPicks).toEqual([]);
+  });
+
+  it('keeps the stored rows for a week that comes back empty or short, and warns', () => {
+    const data = liveWeekData();
+    data.matchups.set(2, [row(1, 0)]);
+    data.matchups.set(3, []);
+    const plan = planGuillotineSync(
+      data,
+      stored({ teams: storedTeams() }),
+      'live-week',
+    );
+
+    expect(plan.replacedWeeks).toEqual([]);
+    expect(team(plan, 1).weekScores).toEqual([]);
+    expect(team(plan, 2).data.choppedWeek).toBe(2);
+    expect(plan.warnings).toEqual([
+      'Sleeper sent 1 row for week 2 where 2 are stored, so the stored scores were kept.',
+      'Sleeper sent no rows for week 3, so the stored scores were kept.',
+    ]);
+  });
+
+  it("takes Sleeper's roster owner, and otherwise keeps the stored one", () => {
+    const data = liveWeekData({
+      // A move by someone else would make them the owner in a Full Sync.
+      transactions: [
+        transaction('t1', 2, { creator: 'mover', roster_ids: [3] }),
+      ],
+    });
+    data.rosters[1] = { ...data.rosters[1], owner_id: 'owner-new' };
+    data.rosters[2] = { ...data.rosters[2], owner_id: null };
+    const plan = planGuillotineSync(
+      data,
+      stored({ teams: storedTeams() }),
+      'live-week',
+    );
+
+    expect(team(plan, 1).data).toMatchObject({
+      sleeperOwnerId: 'owner-1',
+      sleeperDisplayName: 'Stored 1',
+      userId: 'user-1',
+    });
+    expect(team(plan, 2).data).toMatchObject({
+      sleeperOwnerId: 'owner-new',
+      sleeperDisplayName: null,
+      userId: null,
+    });
+    expect(team(plan, 3).data).not.toHaveProperty('sleeperOwnerId');
+    expect(team(plan, 3).data).not.toHaveProperty('sleeperDisplayName');
+    expect(team(plan, 3).data).not.toHaveProperty('userId');
+  });
+
+  it('dates a manual chop from stored weeks it did not fetch', () => {
+    const data = liveWeekData();
+    data.rosters[2] = roster(3, { players: [] });
+    const plan = planGuillotineSync(
+      data,
+      stored({ format: 'MANUAL', teams: storedTeams() }),
+      'live-week',
+    );
+
+    expect(team(plan, 3).data.choppedWeek).toBe(1);
+    expect(plan.warnings).toEqual([]);
+  });
+});
+
 describe('syncWeeks', () => {
   it('asks for every scored week and the live one', () => {
     expect(
@@ -310,5 +448,84 @@ describe('departedOwners', () => {
         ],
       }),
     ).toEqual(['gone']);
+  });
+});
+
+describe('chooseSyncMode', () => {
+  // Week 4 scored, week 5 live, and a Full Sync an hour ago.
+  const now = new Date('2026-10-08T18:05:00Z');
+  const mode = (extra: Partial<Parameters<typeof chooseSyncMode>[0]> = {}) =>
+    chooseSyncMode({
+      info: {
+        name: 'L',
+        status: 'in_season',
+        settings: { last_scored_leg: 4 },
+      },
+      stored: {
+        lastScoredWeek: 4,
+        lastFullSyncAt: new Date('2026-10-08T17:05:00Z'),
+      },
+      trigger: 'monitor',
+      now,
+      ...extra,
+    });
+
+  it('is a Live-Week Sync mid-week', () => {
+    expect(mode()).toBe('live-week');
+  });
+
+  it('is a Full Sync at Week Close', () => {
+    expect(
+      mode({
+        info: {
+          name: 'L',
+          status: 'in_season',
+          settings: { last_scored_leg: 5 },
+        },
+      }),
+    ).toBe('full');
+  });
+
+  it('is a Full Sync when none has been stored yet', () => {
+    expect(mode({ stored: { lastScoredWeek: 4, lastFullSyncAt: null } })).toBe(
+      'full',
+    );
+  });
+
+  it('is a Full Sync once the last one is over 24 hours old', () => {
+    const at = (iso: string) =>
+      mode({ stored: { lastScoredWeek: 4, lastFullSyncAt: new Date(iso) } });
+
+    expect(at('2026-10-07T18:06:00Z')).toBe('live-week');
+    expect(at('2026-10-07T18:04:00Z')).toBe('full');
+  });
+
+  it("is a Full Sync on the hourly job's 10:00 UTC run only", () => {
+    expect(
+      mode({ trigger: 'hourly', now: new Date('2026-10-08T10:40:00Z') }),
+    ).toBe('full');
+    expect(
+      mode({ trigger: 'hourly', now: new Date('2026-10-08T11:40:00Z') }),
+    ).toBe('live-week');
+    expect(
+      mode({ trigger: 'monitor', now: new Date('2026-10-08T10:40:00Z') }),
+    ).toBe('live-week');
+  });
+
+  it('is a Full Sync whenever an admin asks', () => {
+    expect(mode({ trigger: 'admin' })).toBe('full');
+  });
+
+  it('is a Full Sync for the week 17 final', () => {
+    expect(
+      mode({
+        info: {
+          name: 'L',
+          status: 'in_season',
+          settings: { last_scored_leg: 17 },
+        },
+        stored: { lastScoredWeek: 17, lastFullSyncAt: now },
+      }),
+    ).toBe('full');
   });
 });

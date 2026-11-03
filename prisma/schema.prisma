@@ -119,6 +119,9 @@ model GuillotineLeague {
   lastScoredWeek Int       @default(0)
   isComplete     Boolean   @default(false)
   lastSyncedAt   DateTime?
+  /// When the last Full Sync finished. A Live-Week Sync only reads the Live
+  /// Week and the one before it, so it leans on this being recent.
+  lastFullSyncAt DateTime?
 
   season             GuillotineSeason @relation(fields: [guillotineSeasonId], references: [id], onDelete: Cascade)
   guillotineSeasonId String
