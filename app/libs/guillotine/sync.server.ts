@@ -102,12 +102,12 @@ function sharedProjections(): ProjectionsFetch {
   const byWeek = new Map<string, Promise<SleeperProjectionsJson>>();
   return (year, week) => {
     const key = `${year}-${week}`;
-    let fetch = byWeek.get(key);
-    if (!fetch) {
-      fetch = getProjections(year, week);
-      byWeek.set(key, fetch);
+    let pending = byWeek.get(key);
+    if (!pending) {
+      pending = getProjections(year, week);
+      byWeek.set(key, pending);
     }
-    return fetch;
+    return pending;
   };
 }
 
@@ -131,6 +131,10 @@ export type GuillotineSyncOptions = {
  * about 7 requests a run where a Full Sync is up to 40, which matters when
  * the score monitor syncs every five minutes while games are on. Chops,
  * finish order and FAAB still come from the fresh rosters.
+ *
+ * A Live-Week Sync can't leave a league half-updated: chooseSyncMode only
+ * allows one while the stored weeks are under a day old and no week has
+ * closed since, and a fetched week missing a team keeps its stored rows.
  *
  * @returns warnings for the admin (things the data could not settle), and how
  * many teams are not matched to a member yet.

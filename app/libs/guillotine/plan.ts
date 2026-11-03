@@ -204,28 +204,38 @@ export function planGuillotineSync(
   const scoringSettings = info.scoring_settings ?? {};
   const isFull = mode === 'full';
 
-  // In a Live-Week Sync, a fetched week with fewer rows than are stored is a
-  // bad answer from Sleeper rather than a change: one week's rows only ever
-  // grow. Its stored rows are kept, so one broken request can't wipe a week.
+  /** Each stored team's row for a week, if it has one. */
+  const storedRowsFor = (week: number) =>
+    stored.teams.flatMap(team =>
+      team.weekScores
+        .filter(score => score.week === week)
+        .map(score => ({ rosterId: team.rosterId, score })),
+    );
+
+  // In a Live-Week Sync, a fetched week missing a team that has a stored row
+  // for it is a bad answer from Sleeper rather than a change: a team that
+  // played a week never stops having played it. Its stored rows are kept, so
+  // one broken request can't wipe a week. Counting rows would not catch it,
+  // because Sleeper also sends rows for chopped teams, which have none stored.
   // A Full Sync replaces everything, as it always has.
   const keptWeekWarnings: string[] = [];
   const replacedWeeks = fetchWeeks(info, mode).filter(week => {
     if (isFull) return true;
-    const fetched = sleeper.matchups.get(week)?.length ?? 0;
-    const storedRows = stored.teams.filter(team =>
-      team.weekScores.some(score => score.week === week),
-    ).length;
-    if (fetched === 0) {
+    const fetched = sleeper.matchups.get(week) ?? [];
+    if (fetched.length === 0) {
       keptWeekWarnings.push(
         `Sleeper sent no rows for week ${week}, so the stored scores were kept.`,
       );
       return false;
     }
-    if (fetched < storedRows) {
+    const missing = storedRowsFor(week)
+      .map(({ rosterId }) => rosterId)
+      .filter(rosterId => !fetched.some(row => row.roster_id === rosterId));
+    if (missing.length > 0) {
       keptWeekWarnings.push(
-        `Sleeper sent ${fetched} row${
-          fetched === 1 ? '' : 's'
-        } for week ${week} where ${storedRows} are stored, so the stored scores were kept.`,
+        `Sleeper sent no week ${week} row for roster${
+          missing.length === 1 ? '' : 's'
+        } ${missing.join(', ')}, so the stored scores were kept.`,
       );
       return false;
     }
@@ -243,15 +253,11 @@ export function planGuillotineSync(
             points: row.points ?? 0,
             playerCount: row.players?.length ?? 0,
           }))
-        : stored.teams.flatMap(team =>
-            team.weekScores
-              .filter(score => score.week === week)
-              .map(score => ({
-                rosterId: team.rosterId,
-                points: score.points,
-                playerCount: score.players.length,
-              })),
-          ),
+        : storedRowsFor(week).map(({ rosterId, score }) => ({
+            rosterId,
+            points: score.points,
+            playerCount: score.players.length,
+          })),
     ]),
   );
 
@@ -305,10 +311,7 @@ export function planGuillotineSync(
   // the chop line around it until the next sync.
   const keptProjections = new Map<string, number>();
   if (liveWeek && !projections) {
-    const liveWeekScores = stored.teams.flatMap(t =>
-      t.weekScores.filter(w => w.week === liveWeek),
-    );
-    for (const row of liveWeekScores) {
+    for (const { score: row } of storedRowsFor(liveWeek)) {
       row.starters.forEach((starter, index) => {
         const projection = row.starterProjections[index];
         if (projection !== undefined) keptProjections.set(starter, projection);
@@ -330,15 +333,14 @@ export function planGuillotineSync(
       return isFull ? { sleeperOwnerId: null, sleeperDisplayName: null } : {};
     // A Live-Week Sync fetches no users list, so the name is the stored one
     // until the next Full Sync, or none if the roster changed hands.
-    const kept = storedByRoster.get(rosterId);
-    const sleeperDisplayName = isFull
-      ? nameByOwner.get(ownerId) ?? null
-      : kept?.sleeperOwnerId === ownerId
-      ? kept.sleeperDisplayName
-      : null;
+    const nameOf = () => {
+      if (isFull) return nameByOwner.get(ownerId) ?? null;
+      const kept = storedByRoster.get(rosterId);
+      return kept?.sleeperOwnerId === ownerId ? kept.sleeperDisplayName : null;
+    };
     return {
       sleeperOwnerId: ownerId,
-      sleeperDisplayName,
+      sleeperDisplayName: nameOf(),
       userId: stored.ownerToUserId.get(ownerId) ?? null,
     };
   };

@@ -346,7 +346,7 @@ describe('planGuillotineSync, Live-Week Sync', () => {
     expect(plan.draftPicks).toEqual([]);
   });
 
-  it('keeps the stored rows for a week that comes back empty or short, and warns', () => {
+  it('keeps the stored rows for a week that comes back empty or missing a team, and warns', () => {
     const data = liveWeekData();
     data.matchups.set(2, [row(1, 0)]);
     data.matchups.set(3, []);
@@ -360,8 +360,24 @@ describe('planGuillotineSync, Live-Week Sync', () => {
     expect(team(plan, 1).weekScores).toEqual([]);
     expect(team(plan, 2).data.choppedWeek).toBe(2);
     expect(plan.warnings).toEqual([
-      'Sleeper sent 1 row for week 2 where 2 are stored, so the stored scores were kept.',
+      'Sleeper sent no week 2 row for roster 2, so the stored scores were kept.',
       'Sleeper sent no rows for week 3, so the stored scores were kept.',
+    ]);
+  });
+
+  it('keeps a week whose answer is missing a team, even with chopped teams filling the count', () => {
+    const data = liveWeekData();
+    // As many rows as are stored, but roster 1's is missing.
+    data.matchups.set(2, [row(2, 70), row(3, 0, { players: [] })]);
+    const plan = planGuillotineSync(
+      data,
+      stored({ teams: storedTeams() }),
+      'live-week',
+    );
+
+    expect(plan.replacedWeeks).toEqual([3]);
+    expect(plan.warnings).toEqual([
+      'Sleeper sent no week 2 row for roster 1, so the stored scores were kept.',
     ]);
   });
 

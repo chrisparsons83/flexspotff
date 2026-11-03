@@ -246,7 +246,7 @@ describe('syncGuillotineLeague', () => {
       expect(team?.user?.handle).toBe('two');
     });
 
-    it('keeps the stored rows for a short week, and warns', async () => {
+    it('keeps the stored rows for a week missing a team, and warns', async () => {
       const league = await storeLeague();
       api.getLeagueMatchups.mockImplementation(async (_id, week) =>
         week === 2 ? [row(1, 0)] : [row(1, 20), row(2, 10)],
@@ -262,7 +262,7 @@ describe('syncGuillotineLeague', () => {
         [3, 20],
       ]);
       expect(warnings).toEqual([
-        'Sleeper sent 1 row for week 2 where 2 are stored, so the stored scores were kept.',
+        'Sleeper sent no week 2 row for roster 2, so the stored scores were kept.',
       ]);
     });
   });
