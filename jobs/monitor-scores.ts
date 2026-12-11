@@ -4,6 +4,10 @@ import { syncCurrentWeekScores } from '../app/libs/scoring.server.js';
 /**
  * Job to monitor NFL games and resync league and D12 scores while games are
  * live. Scheduled in app/utils/jobs.ts (every 5 minutes).
+ *
+ * It only rewrites scores while a game is in progress; the hourly
+ * `sync-league-scores` job picks up late scoring and Sleeper stat corrections
+ * once the games are over.
  */
 runJob('monitor-scores', async () => {
   const report = await syncCurrentWeekScores();

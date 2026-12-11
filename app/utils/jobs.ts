@@ -41,7 +41,13 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
     name: 'monitor-scores',
     cron: '*/5 * * * *',
     description:
-      'Syncs NFL game state every 5 minutes, and resyncs league, D12, guillotine and best ball scores, and DFS Survivor player points, whenever games are in progress.',
+      'Syncs NFL game state every 5 minutes, and resyncs league, D12, guillotine and best ball scores, and DFS Survivor player points, whenever games are in progress. Between games, sync-league-scores picks up late scoring and Sleeper stat corrections for the current and previous week; the admin Resync buttons are only needed for older weeks.',
+  },
+  {
+    name: 'sync-league-scores',
+    cron: '30 * * * *',
+    description:
+      'Syncs league and Cup scores for the current and previous NFL week, picking up late in-game scoring and Sleeper stat corrections between games. Hourly at :30, skipping a week whose games are in progress.',
   },
   {
     name: 'sync-d12-scores',
