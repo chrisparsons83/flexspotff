@@ -90,7 +90,7 @@ export function syncWeeks(info: SleeperLeagueInfoJson) {
  * it fetches. A Live-Week Sync only ever needs the Live Week and the week
  * before it: last week's stat corrections and waiver claims still land there.
  */
-export function fetchWeeks(
+export function weeksToFetch(
   info: SleeperLeagueInfoJson,
   mode: GuillotineSyncMode,
 ) {
@@ -219,7 +219,7 @@ export function planGuillotineSync(
   // because Sleeper also sends rows for chopped teams, which have none stored.
   // A Full Sync replaces everything, as it always has.
   const keptWeekWarnings: string[] = [];
-  const replacedWeeks = fetchWeeks(info, mode).filter(week => {
+  const replacedWeeks = weeksToFetch(info, mode).filter(week => {
     if (isFull) return true;
     const fetched = sleeper.matchups.get(week) ?? [];
     if (fetched.length === 0) {

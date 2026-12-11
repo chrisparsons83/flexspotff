@@ -1,7 +1,7 @@
 import {
   chooseSyncMode,
   departedOwners,
-  fetchWeeks,
+  weeksToFetch,
   planGuillotineSync,
   syncWeeks,
 } from './plan';
@@ -72,7 +72,7 @@ export async function addGuillotineLeague(sleeperUrl: string) {
   // The league is kept even if its first sync fails, so the admin can retry
   // from its Sync button rather than add it again.
   try {
-    const result = await syncGuillotineLeague(league);
+    const result = await syncGuillotineLeague(league, { trigger: 'admin' });
     return { league, year, ...result };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
@@ -112,8 +112,8 @@ function sharedProjections(): ProjectionsFetch {
 }
 
 export type GuillotineSyncOptions = {
-  /** Defaults to an admin's Sync, which is always a Full Sync. */
-  trigger?: GuillotineSyncTrigger;
+  /** An admin's Sync or Resync is always a Full Sync. */
+  trigger: GuillotineSyncTrigger;
   ownerToUserId?: Map<string, string>;
   projections?: ProjectionsFetch;
 };
@@ -142,10 +142,10 @@ export type GuillotineSyncOptions = {
 export async function syncGuillotineLeague(
   league: GuillotineLeague,
   {
-    trigger = 'admin',
+    trigger,
     ownerToUserId,
     projections: fetchProjections = getProjections,
-  }: GuillotineSyncOptions = {},
+  }: GuillotineSyncOptions,
 ): Promise<GuillotineSyncResult> {
   const id = league.sleeperLeagueId;
   const [info, rosters, owners, storedTeams] = await Promise.all([
@@ -178,7 +178,7 @@ export async function syncGuillotineLeague(
   });
   const isFull = mode === 'full';
   const { liveWeek } = syncWeeks(info);
-  const weeks = fetchWeeks(info, mode);
+  const weeks = weeksToFetch(info, mode);
 
   // Names and the draft only change before the season or when a manager
   // leaves, so a Live-Week Sync leaves them to the next Full Sync.

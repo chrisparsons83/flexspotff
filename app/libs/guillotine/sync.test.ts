@@ -271,7 +271,7 @@ describe('syncGuillotineLeague', () => {
     it('is what an admin Sync does, and it is recorded', async () => {
       const league = await storeLeague();
 
-      await syncGuillotineLeague(league);
+      await syncGuillotineLeague(league, { trigger: 'admin' });
 
       expect(api.getLeagueMatchups.mock.calls.map(c => c[1])).toEqual([
         1, 2, 3,
