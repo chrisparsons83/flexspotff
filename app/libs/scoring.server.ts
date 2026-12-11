@@ -94,7 +94,10 @@ export async function syncCurrentWeekScores({
     // Guillotine leagues are Sleeper leagues on the same NFL week too. Only
     // leagues still running are touched, so this is free once a season ends.
     try {
-      guillotineErrors = await syncActiveGuillotineLeagues(year);
+      // A forced resync is an admin's, so it re-reads every week.
+      guillotineErrors = await syncActiveGuillotineLeagues(year, {
+        trigger: force ? 'admin' : 'monitor',
+      });
     } catch (e) {
       guillotineErrors = [e instanceof Error ? e.message : String(e)];
     }

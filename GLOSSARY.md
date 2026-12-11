@@ -39,3 +39,18 @@ mirrors. _Avoid_: calendar week, game week
 
 **Stat correction**: A change Sleeper makes to a player's points for an NFL week
 after its games have ended. _Avoid_: rescore, adjustment, resync
+
+## Sleeper sync
+
+**Live Week**: The NFL week Sleeper has not finished scoring yet, meaning the
+one after its last scored week, while there is one to play. _Avoid_: current
+week, active week
+
+**Week Close**: Sleeper finishing scoring a week, seen as its last scored week
+moving forward. _Avoid_: rollover, week end
+
+**Full Sync**: Re-reading everything Sleeper has on a league for every week of
+the season and replacing what is stored. _Avoid_: backfill, rebuild
+
+**Live-Week Sync**: Re-reading only the Live Week and the week before it, and
+merging them into what is stored. _Avoid_: partial sync, incremental sync
