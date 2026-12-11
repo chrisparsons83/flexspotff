@@ -43,7 +43,7 @@ week, active week
 moving forward. _Avoid_: rollover, week end
 
 **Full Sync**: Re-reading everything Sleeper has on a league for every week of
-the season and replacing what is stored. _Avoid_: backfill, resync
+the season and replacing what is stored. _Avoid_: backfill, rebuild
 
 **Live-Week Sync**: Re-reading only the Live Week and the week before it, and
 merging them into what is stored. _Avoid_: partial sync, incremental sync

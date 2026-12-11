@@ -532,6 +532,19 @@ describe('chooseSyncMode', () => {
     expect(mode({ trigger: 'admin' })).toBe('full');
   });
 
+  it('is a Full Sync while the week 17 final is being played', () => {
+    expect(
+      mode({
+        info: {
+          name: 'L',
+          status: 'in_season',
+          settings: { last_scored_leg: 16 },
+        },
+        stored: { lastScoredWeek: 16, lastFullSyncAt: now },
+      }),
+    ).toBe('full');
+  });
+
   it('is a Full Sync for the week 17 final', () => {
     expect(
       mode({

@@ -149,9 +149,9 @@ export function chooseSyncMode({
   // Week Close: a week was scored since the last sync, so chops, finish order
   // and the final week's scores all need the whole season re-read.
   if (lastScoredWeek > stored.lastScoredWeek) return 'full';
-  // No Live Week: before the season, or the final has been scored and the
-  // league is finishing.
-  if (liveWeek === null) return 'full';
+  // The league is finishing: the final is being played, or has been scored,
+  // or the season has not started and there is no Live Week at all.
+  if (liveWeek === null || liveWeek >= GUILLOTINE_FINAL_WEEK) return 'full';
   return 'live-week';
 }
 
