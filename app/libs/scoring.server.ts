@@ -38,15 +38,19 @@ export type SyncReport = {
  * to exist twice - once in the scheduled monitor job and once in an API route -
  * and neither copy knew about D12, which is why the D12 leaderboard only moved
  * when an admin pressed a button.
+ *
+ * It only rescores while a game is in progress. The hourly `sync-league-scores`
+ * job covers the current and previous week between games, so the admin Resync
+ * buttons are only needed for weeks older than that window.
  */
 export async function syncCurrentWeekScores({
   force = false,
 }: {
   /**
    * Resync scores even when no game is in progress. The scheduled job leaves
-   * this off so a quiet Tuesday costs nothing, but a human pressing "resync"
-   * means it - usually to pick up a Sleeper stat correction days after the
-   * games ended.
+   * this off so a quiet Tuesday costs nothing. A human pressing "resync" means
+   * it, usually to rewrite a week older than the current and previous ones,
+   * which `sync-league-scores` already picks up on its own.
    */
   force?: boolean;
 } = {}): Promise<SyncReport> {

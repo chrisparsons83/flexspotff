@@ -36,3 +36,6 @@ _Avoid_: game start, game time, launch
 
 **NFL week**: A numbered week of the NFL schedule, and what a side game week
 mirrors. _Avoid_: calendar week, game week
+
+**Stat correction**: A change Sleeper makes to a player's points for an NFL week
+after its games have ended. _Avoid_: rescore, adjustment, resync

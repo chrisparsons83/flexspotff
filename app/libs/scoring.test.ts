@@ -84,8 +84,8 @@ describe('syncCurrentWeekScores', () => {
     expect(report.scoresResynced).toBe(true);
   });
 
-  // An admin pressing "resync" on a quiet Tuesday means it, usually to pick up
-  // a Sleeper stat correction days after the games ended.
+  // An admin pressing "resync" on a quiet Tuesday means it, usually to rewrite a
+  // week older than the current and previous ones the hourly sync covers.
   it('resyncs on request even with no game in progress', async () => {
     const report = await syncCurrentWeekScores({ force: true });
 
