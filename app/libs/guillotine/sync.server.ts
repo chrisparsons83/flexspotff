@@ -32,9 +32,9 @@ export type GuillotineSyncResult = {
 const SLEEPER_GUILLOTINE_TYPE = 3;
 
 /**
- * Adds a guillotine league from its Sleeper URL and backfills it. The year,
- * name and format all come from Sleeper, and the season is created the first
- * time a league for that year is added.
+ * Adds a guillotine league from its Sleeper URL and gives it a Full Sync. The
+ * year, name and format all come from Sleeper, and the season is created the
+ * first time a league for that year is added.
  */
 export async function addGuillotineLeague(sleeperUrl: string) {
   const sleeperLeagueId = parseSleeperLeagueIdFromUrl(sleeperUrl);
@@ -123,8 +123,8 @@ export type GuillotineSyncOptions = {
  *
  * A Full Sync re-reads everything Sleeper has on the league - rosters, every
  * week's scores, the chop order, every transaction and the draft - and
- * replaces what is stored. It is the backfill, and it runs at every Week
- * Close, once a day, and whenever an admin asks.
+ * replaces what is stored. It is how a league is first loaded, and it runs at
+ * every Week Close, once a day, and whenever an admin asks.
  *
  * Every other run is a Live-Week Sync: rosters, plus the Live Week's and the
  * week before's scores and transactions, merged into what is stored. That is
