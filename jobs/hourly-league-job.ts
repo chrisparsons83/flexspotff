@@ -9,7 +9,7 @@ import { getActiveNflGames } from '../app/models/nflgame.server.js';
  * and best ball league every five minutes, so an hourly run would only repeat
  * its Sleeper calls. It stands down instead, and says so in its report. A
  * skipped run is still a success, so the scheduler page never reads it as a
- * failure. The monitor's run covers the league.
+ * failure.
  */
 export function runHourlyLeagueJob(
   name: string,
