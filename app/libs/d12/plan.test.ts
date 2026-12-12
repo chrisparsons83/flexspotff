@@ -53,11 +53,15 @@ describe('chooseD12LineupSource', () => {
     expect(liveSource(storedLineup({ rosterOwners: null }))).toBe('sleeper');
   });
 
-  it('always fetches for the weekly backfill', () => {
+  it('fetches when the stored roster owners are empty', () => {
+    expect(liveSource(storedLineup({ rosterOwners: {} }))).toBe('sleeper');
+  });
+
+  it('always fetches for the weekly Full Sync', () => {
     expect(
       chooseD12LineupSource({
         stored: storedLineup(),
-        trigger: 'backfill',
+        trigger: 'full-sync',
         now: NOW,
       }),
     ).toBe('sleeper');

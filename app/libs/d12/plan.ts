@@ -39,9 +39,16 @@ export type D12LeagueLineup = {
 export function lineupFromLeagueInfo(
   info: SleeperLeagueInfoJson,
 ): D12LeagueLineup {
-  const rosterPositions = info.roster_positions ?? [];
-  const declaredBestBall = info.settings?.best_ball === 1;
+  return buildLineup(
+    info.settings?.best_ball === 1,
+    info.roster_positions ?? [],
+  );
+}
 
+function buildLineup(
+  declaredBestBall: boolean,
+  rosterPositions: string[],
+): D12LeagueLineup {
   return {
     // Best ball needs a roster shape to optimise into. Without one we can only
     // fall back to what Sleeper reports, which is the pre-fix behaviour.
@@ -68,9 +75,9 @@ export const D12_LINEUP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * What started a D12 sync: the score monitor's five-minute run, the weekly
- * full-season backfill, or an admin pressing Sync or Resync.
+ * Full Sync, or an admin pressing Sync or Resync.
  */
-export type D12SyncTrigger = 'live' | 'backfill' | 'admin';
+export type D12SyncTrigger = 'live' | 'full-sync' | 'admin';
 
 /**
  * Whether a stored lineup can stand in for a fresh fetch. Both halves have to
@@ -81,13 +88,16 @@ export function isStoredD12LineupFresh(
   now: Date,
 ): boolean {
   if (!stored.refreshedAt || !stored.rosterOwners) return false;
+  // A league with no owned rosters scores nothing, so empty counts as missing
+  // and the next run looks again.
+  if (Object.keys(stored.rosterOwners).length === 0) return false;
   return now.getTime() - stored.refreshedAt.getTime() <= D12_LINEUP_MAX_AGE_MS;
 }
 
 /**
  * Whether a run should read a league's settings and owners from storage or ask
  * Sleeper. A live run reads them while they are under a day old; the weekly
- * backfill and an admin sync always re-read them, so a roster takeover or a
+ * Full Sync and an admin sync always re-read them, so a roster takeover or a
  * lineup change can't outlive an admin's visit.
  */
 export function chooseD12LineupSource({
@@ -105,15 +115,7 @@ export function chooseD12LineupSource({
 
 /** Rebuilds the scoring shape from what a previous fetch stored. */
 export function lineupFromStored(stored: StoredD12Lineup): D12LeagueLineup {
-  const rosterPositions = stored.rosterPositions;
-
-  return {
-    bestBall: stored.bestBall && rosterPositions.length > 0,
-    bestBallUnscorable: stored.bestBall && rosterPositions.length === 0,
-    declaredBestBall: stored.bestBall,
-    rosterPositions,
-    positionBySleeperId: new Map(),
-  };
+  return buildLineup(stored.bestBall, stored.rosterPositions);
 }
 
 /** Reads the roster-to-owner mapping out of its stored JSON form. */

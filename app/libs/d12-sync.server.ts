@@ -79,16 +79,9 @@ export async function getD12LeagueLineup(
 export async function syncD12LeagueWeek(
   league: D12League,
   week: number,
-  rosterToOwner: Map<number, string>,
-  ownerToUserId: Map<string, string>,
-  lineup?: D12LeagueLineup,
+  { rosterToOwner, ownerToUserId, lineup: resolvedLineup }: D12LeagueSyncData,
 ): Promise<string[]> {
-  const [matchups, resolvedLineup] = await Promise.all([
-    getLeagueMatchups(league.sleeperLeagueId, week),
-    lineup
-      ? Promise.resolve(lineup)
-      : getD12LeagueLineup(league.sleeperLeagueId),
-  ]);
+  const matchups = await getLeagueMatchups(league.sleeperLeagueId, week);
 
   // Positions for every player on every roster in the league, in one query. Only
   // best ball needs them, since it picks the lineup rather than reading it. The
@@ -229,7 +222,7 @@ async function getD12LeaguesForYear(year: number) {
 }
 
 /** What one run needs to score a league's week. */
-type D12LeagueSyncData = {
+export type D12LeagueSyncData = {
   lineup: D12LeagueLineup;
   rosterToOwner: Map<number, string>;
   ownerToUserId: Map<string, string>;
@@ -306,7 +299,7 @@ async function resolveD12LeagueSyncData(
  *
  * A live run reads each league's settings and owners from storage while they
  * are under a day old, so it only asks Sleeper for that week's matchups. The
- * weekly backfill and an admin sync always re-read and store them.
+ * weekly Full Sync and an admin sync always re-read and store them.
  *
  * @returns one message per league that failed; an empty array means every
  * league synced.
@@ -336,15 +329,7 @@ export async function syncD12Week(
           owners,
           now,
         );
-        errors.push(
-          ...(await syncD12LeagueWeek(
-            league,
-            week,
-            data.rosterToOwner,
-            data.ownerToUserId,
-            data.lineup,
-          )),
-        );
+        errors.push(...(await syncD12LeagueWeek(league, week, data)));
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         errors.push(`"${league.name}" week ${week}: ${msg}`);
@@ -362,7 +347,7 @@ export async function syncD12Week(
  */
 export async function syncD12Season(
   year: number,
-  trigger: D12SyncTrigger = 'backfill',
+  trigger: D12SyncTrigger = 'full-sync',
 ): Promise<string[]> {
   const leagues = await getD12LeaguesForYear(year);
   const currentWeek = Math.min((await getNflState()).week, LAST_D12_WEEK);
@@ -381,15 +366,7 @@ export async function syncD12Season(
           now,
         );
         for (let week = 1; week <= currentWeek; week++) {
-          errors.push(
-            ...(await syncD12LeagueWeek(
-              league,
-              week,
-              data.rosterToOwner,
-              data.ownerToUserId,
-              data.lineup,
-            )),
-          );
+          errors.push(...(await syncD12LeagueWeek(league, week, data)));
         }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -402,7 +379,7 @@ export async function syncD12Season(
 }
 
 /**
- * Full-season backfill of one league, for its admin Sync button. Always
+ * Full Sync of one league, for its admin Sync button. Always
  * re-reads and stores the league's settings and owners.
  */
 export async function syncD12LeagueSeason(
@@ -411,21 +388,17 @@ export async function syncD12LeagueSeason(
 ): Promise<string[]> {
   const owners = await getOwnerToUserIdMap();
   // Both are per-league rather than per-week, so they stay out of the loop.
-  const { rosterToOwner, ownerToUserId, lineup } =
-    await resolveD12LeagueSyncData(league, 'admin', owners, new Date());
+  const data = await resolveD12LeagueSyncData(
+    league,
+    'admin',
+    owners,
+    new Date(),
+  );
 
   const errors: string[] = [];
   for (let week = 1; week <= throughWeek; week++) {
     try {
-      errors.push(
-        ...(await syncD12LeagueWeek(
-          league,
-          week,
-          rosterToOwner,
-          ownerToUserId,
-          lineup,
-        )),
-      );
+      errors.push(...(await syncD12LeagueWeek(league, week, data)));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       errors.push(`Week ${week}: ${msg}`);

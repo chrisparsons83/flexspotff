@@ -195,7 +195,7 @@ describe('syncD12Week', () => {
   });
 });
 
-describe('the weekly backfill', () => {
+describe('the weekly Full Sync', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     await truncateDB();
