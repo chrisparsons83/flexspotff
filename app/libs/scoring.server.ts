@@ -88,7 +88,9 @@ export async function syncCurrentWeekScores({
     // the same trigger. A D12 season only exists for years the game has run.
     const d12Season = await getD12SeasonByYear(year);
     if (d12Season) {
-      d12Errors = await syncD12Week(year, week);
+      // A forced resync is an admin's, so it re-reads each league's settings
+      // and owners rather than trusting what is stored.
+      d12Errors = await syncD12Week(year, week, force ? 'admin' : 'live');
     }
 
     // Guillotine leagues are Sleeper leagues on the same NFL week too. Only

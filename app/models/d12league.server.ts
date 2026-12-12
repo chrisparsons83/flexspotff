@@ -32,3 +32,19 @@ export async function getD12LeaguesBySeasonId(d12SeasonId: string) {
 export async function deleteD12League(id: D12League['id']) {
   return prisma.d12League.delete({ where: { id } });
 }
+
+/**
+ * Stores what a sync read from Sleeper, so later live runs can score a week
+ * without asking for the league's settings and rosters again.
+ */
+export async function storeD12LeagueSettings(
+  id: D12League['id'],
+  settings: {
+    rosterPositions: D12League['rosterPositions'];
+    bestBall: D12League['bestBall'];
+    rosterOwners: Record<string, string>;
+    settingsRefreshedAt: Date;
+  },
+) {
+  return prisma.d12League.update({ where: { id }, data: settings });
+}
