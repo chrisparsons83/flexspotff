@@ -373,6 +373,7 @@ export async function syncD12Season(
   await Promise.all(
     leagues.map(async league => {
       try {
+        // Both are per-league rather than per-week, so they stay out of the loop.
         const data = await resolveD12LeagueSyncData(
           league,
           trigger,
@@ -409,6 +410,7 @@ export async function syncD12LeagueSeason(
   throughWeek: number,
 ): Promise<string[]> {
   const owners = await getOwnerToUserIdMap();
+  // Both are per-league rather than per-week, so they stay out of the loop.
   const { rosterToOwner, ownerToUserId, lineup } =
     await resolveD12LeagueSyncData(league, 'admin', owners, new Date());
 
