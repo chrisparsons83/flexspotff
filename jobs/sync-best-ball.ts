@@ -1,13 +1,14 @@
 import { syncActiveBestBallLeagues } from '../app/libs/best-ball/sync.server.js';
-import { runJob } from '../app/libs/job-runner.server.js';
 import { getCurrentSeason } from '../app/models/season.server.js';
+import { runHourlyLeagueJob } from './hourly-league-job.js';
 
 /**
  * Keeps this season's best ball league current between games, picking up the
- * stat corrections Sleeper applies after a week ends. The live score monitor
- * covers it while games are on. Scheduled in app/utils/jobs.ts.
+ * stat corrections Sleeper applies after a week ends. Stands down while the
+ * live score monitor is already syncing it during games. Scheduled in
+ * app/utils/jobs.ts.
  */
-runJob('sync-best-ball', async () => {
+runHourlyLeagueJob('sync-best-ball', async () => {
   const season = await getCurrentSeason();
   if (!season) {
     console.log('No current season, skipping best ball sync');
