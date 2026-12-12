@@ -1,11 +1,24 @@
 import { prisma } from '~/db.server';
 import {
+  chooseD12LineupSource,
+  lineupFromLeagueInfo,
+  lineupFromStored,
+  parseStoredRosterOwners,
+  rosterOwnersFromStored,
+  scoreD12Matchup,
+} from '~/libs/d12/plan';
+import type {
+  D12LeagueLineup,
+  D12SyncTrigger,
+  StoredD12Lineup,
+} from '~/libs/d12/plan';
+import {
   getDraftPicks,
   getLeagueDrafts,
   getLeagueInfo,
   getLeagueMatchups,
+  getLeagueRosterOwners,
 } from '~/libs/sleeper/api.server';
-import { bestBallLineup } from '~/libs/sleeper/best-ball';
 import {
   getOwnerToUserIdMap,
   resolveLeagueOwners,
@@ -13,13 +26,17 @@ import {
 import { getNflState } from '~/libs/syncs.server';
 import { upsertD12DraftPicksForLeague } from '~/models/d12draftpick.server';
 import type { D12League } from '~/models/d12league.server';
-import { getD12LeaguesBySeasonId } from '~/models/d12league.server';
+import {
+  getD12LeaguesBySeasonId,
+  storeD12LeagueSettings,
+} from '~/models/d12league.server';
 import { getD12SeasonByYear } from '~/models/d12season.server';
 import { getPlayersBySleepersIds } from '~/models/players.server';
 
 /** D12 mirrors the NFL regular season, which the leaderboard caps at week 17. */
 export const LAST_D12_WEEK = 17;
 
+export type { D12LeagueLineup } from '~/libs/d12/plan';
 export { resolveLeagueOwners };
 export { parseSleeperLeagueIdFromUrl } from '~/libs/sleeper/league-url';
 
@@ -47,25 +64,6 @@ export async function inferD12LeagueUsers(sleeperLeagueId: string) {
     );
 }
 
-/** How a league's weeks are scored, which best ball changes. */
-export type D12LeagueLineup = {
-  bestBall: boolean;
-  /**
-   * Sleeper calls the league best ball but gave us no roster shape to optimise
-   * into, so `bestBall` is off and weeks fall back to the frozen-starters total
-   * this module exists to replace. Reported rather than stored quietly.
-   */
-  bestBallUnscorable: boolean;
-  /** `roster_positions`, so we know which slots a best-ball lineup has to fill. */
-  rosterPositions: string[];
-  /**
-   * Sleeper player ID -> position, or null for an ID we looked up and have no
-   * position for. Cached here so syncing several weeks of one league costs one
-   * player lookup rather than one per week.
-   */
-  positionBySleeperId: Map<string, string | null>;
-};
-
 /**
  * Reads the scoring shape of a D12 league off Sleeper.
  *
@@ -75,18 +73,7 @@ export type D12LeagueLineup = {
 export async function getD12LeagueLineup(
   sleeperLeagueId: string,
 ): Promise<D12LeagueLineup> {
-  const info = await getLeagueInfo(sleeperLeagueId);
-  const rosterPositions = info.roster_positions ?? [];
-  const declaredBestBall = info.settings?.best_ball === 1;
-
-  return {
-    // Best ball needs a roster shape to optimise into. Without one we can only
-    // fall back to what Sleeper reports, which is the pre-fix behaviour.
-    bestBall: declaredBestBall && rosterPositions.length > 0,
-    bestBallUnscorable: declaredBestBall && rosterPositions.length === 0,
-    rosterPositions,
-    positionBySleeperId: new Map(),
-  };
+  return lineupFromLeagueInfo(await getLeagueInfo(sleeperLeagueId));
 }
 
 export async function syncD12LeagueWeek(
@@ -136,41 +123,17 @@ export async function syncD12LeagueWeek(
     const userId = ownerToUserId.get(ownerId);
     if (!userId) continue;
 
-    // Sleeper's `points` is the frozen starters' total, not the best-ball
-    // optimum its own UI shows, so a best-ball league is scored here instead -
-    // but only when Sleeper actually returned the whole roster's points.
-    // Optimising an absent `players_points` would score the roster 0 and
-    // overwrite a good stored score with it, so that case falls back too.
-    const playersPoints = matchup.players_points ?? {};
-    const hasPlayersPoints = Object.keys(playersPoints).length > 0;
-    let score: {
-      points: number | null;
-      starters: string[];
-      startingPlayerPoints: number[];
-    };
-    if (resolvedLineup.bestBall && hasPlayersPoints) {
-      const optimal = bestBallLineup({
-        rosterPositions: resolvedLineup.rosterPositions,
-        playersPoints,
-        positionBySleeperId,
-      });
-      for (const sleeperId of optimal.unplaceable) unplaceable.add(sleeperId);
-      for (const slot of optimal.unknownSlots) unknownSlots.add(slot);
-      score = {
-        points: optimal.points,
-        starters: optimal.starters,
-        startingPlayerPoints: optimal.startingPlayerPoints,
-      };
-    } else {
-      if (resolvedLineup.bestBall) rostersMissingPlayerPoints++;
-      score = {
-        points: matchup.points,
-        starters: (matchup.starters ?? []).map(starter => starter ?? '0'),
-        startingPlayerPoints: (matchup.starters_points ?? []).map(
-          points => points ?? 0,
-        ),
-      };
-    }
+    const {
+      points,
+      starters,
+      startingPlayerPoints,
+      unplaceable: matchupUnplaceable,
+      unknownSlots: matchupUnknownSlots,
+      missingPlayersPoints,
+    } = scoreD12Matchup(matchup, resolvedLineup);
+    for (const sleeperId of matchupUnplaceable) unplaceable.add(sleeperId);
+    for (const slot of matchupUnknownSlots) unknownSlots.add(slot);
+    if (missingPlayersPoints) rostersMissingPlayerPoints++;
 
     upserts.push(
       prisma.d12WeekScore.upsert({
@@ -181,12 +144,14 @@ export async function syncD12LeagueWeek(
             week,
           },
         },
-        update: score,
+        update: { points, starters, startingPlayerPoints },
         create: {
           d12LeagueId: league.id,
           userId,
           week,
-          ...score,
+          points,
+          starters,
+          startingPlayerPoints,
         },
       }),
     );
@@ -263,6 +228,75 @@ async function getD12LeaguesForYear(year: number) {
   return getD12LeaguesBySeasonId(season.id);
 }
 
+/** What one run needs to score a league's week. */
+type D12LeagueSyncData = {
+  lineup: D12LeagueLineup;
+  rosterToOwner: Map<number, string>;
+  ownerToUserId: Map<string, string>;
+};
+
+/** The settings and owners as the last refresh stored them. */
+function storedD12Lineup(league: D12League): StoredD12Lineup {
+  return {
+    rosterPositions: league.rosterPositions,
+    bestBall: league.bestBall,
+    rosterOwners: parseStoredRosterOwners(league.rosterOwners),
+    refreshedAt: league.settingsRefreshedAt,
+  };
+}
+
+/**
+ * Reads a league's lineup settings and roster owners from Sleeper and stores
+ * them, so later live runs can skip both calls.
+ */
+async function refreshD12LeagueSettings(league: D12League) {
+  const [rosters, lineup] = await Promise.all([
+    getLeagueRosterOwners(league.sleeperLeagueId),
+    getD12LeagueLineup(league.sleeperLeagueId),
+  ]);
+
+  const rosterToOwner = new Map<number, string>();
+  for (const roster of rosters) {
+    if (roster.owner_id) rosterToOwner.set(roster.roster_id, roster.owner_id);
+  }
+
+  await storeD12LeagueSettings(league.id, {
+    rosterPositions: lineup.rosterPositions,
+    // Sleeper's own setting, not the effective one: an unscorable best-ball
+    // league has to keep being reported as such on later runs.
+    bestBall: lineup.declaredBestBall,
+    rosterOwners: Object.fromEntries(rosterToOwner),
+    settingsRefreshedAt: new Date(),
+  });
+
+  return { lineup, rosterToOwner };
+}
+
+/**
+ * What a run uses to score a week, from storage while that is fresh enough and
+ * straight from Sleeper otherwise.
+ */
+async function resolveD12LeagueSyncData(
+  league: D12League,
+  trigger: D12SyncTrigger,
+  ownerToUserId: Map<string, string>,
+  now: Date,
+): Promise<D12LeagueSyncData> {
+  const stored = storedD12Lineup(league);
+  if (chooseD12LineupSource({ stored, trigger, now }) === 'stored') {
+    return {
+      lineup: lineupFromStored(stored),
+      rosterToOwner: rosterOwnersFromStored(stored.rosterOwners),
+      ownerToUserId,
+    };
+  }
+
+  return {
+    ...(await refreshD12LeagueSettings(league)),
+    ownerToUserId,
+  };
+}
+
 /**
  * Syncs one week across every D12 league.
  *
@@ -270,12 +304,17 @@ async function getD12LeaguesForYear(year: number) {
  * that cadence would be roughly a hundred Sleeper requests every five minutes,
  * for weeks whose scores were final months ago.
  *
+ * A live run reads each league's settings and owners from storage while they
+ * are under a day old, so it only asks Sleeper for that week's matchups. The
+ * weekly backfill and an admin sync always re-read and store them.
+ *
  * @returns one message per league that failed; an empty array means every
  * league synced.
  */
 export async function syncD12Week(
   year: number,
   week: number,
+  trigger: D12SyncTrigger = 'live',
 ): Promise<string[]> {
   // The leaderboard stops at week 17 and syncD12Season only ever backfills that
   // far, so a week-18 row written here would be summed into season totals by a
@@ -285,22 +324,25 @@ export async function syncD12Week(
   const leagues = await getD12LeaguesForYear(year);
   // Built once for every league below - it reads the whole member table.
   const owners = await getOwnerToUserIdMap();
+  const now = new Date();
   const errors: string[] = [];
 
   await Promise.all(
     leagues.map(async league => {
       try {
-        const [{ rosterToOwner, ownerToUserId }, lineup] = await Promise.all([
-          resolveLeagueOwners(league.sleeperLeagueId, owners),
-          getD12LeagueLineup(league.sleeperLeagueId),
-        ]);
+        const data = await resolveD12LeagueSyncData(
+          league,
+          trigger,
+          owners,
+          now,
+        );
         errors.push(
           ...(await syncD12LeagueWeek(
             league,
             week,
-            rosterToOwner,
-            ownerToUserId,
-            lineup,
+            data.rosterToOwner,
+            data.ownerToUserId,
+            data.lineup,
           )),
         );
       } catch (e) {
@@ -315,30 +357,36 @@ export async function syncD12Week(
 
 /**
  * Full-season backfill, for weeks the live monitor missed and for Sleeper's
- * after-the-fact stat corrections.
+ * after-the-fact stat corrections. Always re-reads and stores each league's
+ * settings and owners.
  */
-export async function syncD12Season(year: number): Promise<string[]> {
+export async function syncD12Season(
+  year: number,
+  trigger: D12SyncTrigger = 'backfill',
+): Promise<string[]> {
   const leagues = await getD12LeaguesForYear(year);
   const currentWeek = Math.min((await getNflState()).week, LAST_D12_WEEK);
   const owners = await getOwnerToUserIdMap();
+  const now = new Date();
   const errors: string[] = [];
 
   await Promise.all(
     leagues.map(async league => {
       try {
-        // Both are per-league rather than per-week, so they stay out of the loop.
-        const [{ rosterToOwner, ownerToUserId }, lineup] = await Promise.all([
-          resolveLeagueOwners(league.sleeperLeagueId, owners),
-          getD12LeagueLineup(league.sleeperLeagueId),
-        ]);
+        const data = await resolveD12LeagueSyncData(
+          league,
+          trigger,
+          owners,
+          now,
+        );
         for (let week = 1; week <= currentWeek; week++) {
           errors.push(
             ...(await syncD12LeagueWeek(
               league,
               week,
-              rosterToOwner,
-              ownerToUserId,
-              lineup,
+              data.rosterToOwner,
+              data.ownerToUserId,
+              data.lineup,
             )),
           );
         }
@@ -348,6 +396,39 @@ export async function syncD12Season(year: number): Promise<string[]> {
       }
     }),
   );
+
+  return errors;
+}
+
+/**
+ * Full-season backfill of one league, for its admin Sync button. Always
+ * re-reads and stores the league's settings and owners.
+ */
+export async function syncD12LeagueSeason(
+  league: D12League,
+  throughWeek: number,
+): Promise<string[]> {
+  const owners = await getOwnerToUserIdMap();
+  const { rosterToOwner, ownerToUserId, lineup } =
+    await resolveD12LeagueSyncData(league, 'admin', owners, new Date());
+
+  const errors: string[] = [];
+  for (let week = 1; week <= throughWeek; week++) {
+    try {
+      errors.push(
+        ...(await syncD12LeagueWeek(
+          league,
+          week,
+          rosterToOwner,
+          ownerToUserId,
+          lineup,
+        )),
+      );
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      errors.push(`Week ${week}: ${msg}`);
+    }
+  }
 
   return errors;
 }

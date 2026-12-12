@@ -12,22 +12,20 @@ import { Input } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import {
-  syncD12LeagueWeek,
+  syncD12LeagueSeason,
   syncD12Season,
+  syncD12Week,
   syncD12DraftPicksForSeason,
   inferD12LeagueUsers,
-  getD12LeagueLineup,
   LAST_D12_WEEK,
   getSleeperLeagueInfo,
   parseSleeperLeagueIdFromUrl,
-  resolveLeagueOwners,
 } from '~/libs/d12-sync.server';
 import { getNflState } from '~/libs/syncs.server';
 import {
   createD12League,
   deleteD12League,
   getD12LeagueById,
-  getD12LeaguesBySeasonId,
 } from '~/models/d12league.server';
 import { getD12SeasonById } from '~/models/d12season.server';
 import { authenticator, requireAdmin } from '~/services/auth.server';
@@ -104,29 +102,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       if (!league) throw new Error('League not found');
 
       const maxWeek = Math.min((await getNflState()).week, LAST_D12_WEEK);
-      // Both are per-league rather than per-week, so they stay out of the loop.
-      const [{ rosterToOwner, ownerToUserId }, lineup] = await Promise.all([
-        resolveLeagueOwners(league.sleeperLeagueId),
-        getD12LeagueLineup(league.sleeperLeagueId),
-      ]);
-
-      const errors: string[] = [];
-      for (let week = 1; week <= maxWeek; week++) {
-        try {
-          errors.push(
-            ...(await syncD12LeagueWeek(
-              league,
-              week,
-              rosterToOwner,
-              ownerToUserId,
-              lineup,
-            )),
-          );
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          errors.push(`Week ${week}: ${msg}`);
-        }
-      }
+      const errors = await syncD12LeagueSeason(league, maxWeek);
       return typedjson({
         message: `Scores resynced for "${league.name}" (weeks 1–${maxWeek})`,
         errors: errors.length > 0 ? errors : undefined,
@@ -158,31 +134,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       const season = await getD12SeasonById(seasonId);
       if (!season) throw new Error('Season not found');
 
-      const leagues = await getD12LeaguesBySeasonId(seasonId);
-      const errors: string[] = [];
-      await Promise.all(
-        leagues.map(async league => {
-          try {
-            const [{ rosterToOwner, ownerToUserId }, lineup] =
-              await Promise.all([
-                resolveLeagueOwners(league.sleeperLeagueId),
-                getD12LeagueLineup(league.sleeperLeagueId),
-              ]);
-            errors.push(
-              ...(await syncD12LeagueWeek(
-                league,
-                week,
-                rosterToOwner,
-                ownerToUserId,
-                lineup,
-              )),
-            );
-          } catch (e) {
-            const msg = e instanceof Error ? e.message : String(e);
-            errors.push(`"${league.name}": ${msg}`);
-          }
-        }),
-      );
+      const errors = await syncD12Week(season.year, week, 'admin');
       return typedjson({
         message: `Week ${week} scores synced`,
         errors: errors.length > 0 ? errors : undefined,

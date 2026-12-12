@@ -25,6 +25,19 @@ model D12League {
   name            String
   sleeperLeagueId String @unique
 
+  /// The league's lineup shape and whether Sleeper calls it best ball, kept so
+  /// a live run can score a week without re-reading them every five minutes.
+  rosterPositions String[]
+  bestBall        Boolean  @default(false)
+
+  /// Sleeper roster ID -> Sleeper owner ID, stored when the league is
+  /// refreshed. Null until the first refresh, which forces one.
+  rosterOwners Json?
+
+  /// When rosterPositions, bestBall and rosterOwners were last read from
+  /// Sleeper. A live run re-reads them once this is over a day old.
+  settingsRefreshedAt DateTime?
+
   season      D12Season @relation(fields: [d12SeasonId], references: [id], onDelete: Cascade)
   d12SeasonId String
 

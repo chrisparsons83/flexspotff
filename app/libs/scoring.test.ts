@@ -77,7 +77,7 @@ describe('syncCurrentWeekScores', () => {
     const report = await syncCurrentWeekScores();
 
     expect(syncs.syncSleeperWeeklyScores).toHaveBeenCalledWith(2026, 3);
-    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3);
+    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3, 'live');
     expect(guillotineSync.syncActiveGuillotineLeagues).toHaveBeenCalledWith(
       2026,
       { trigger: 'monitor' },
@@ -91,7 +91,7 @@ describe('syncCurrentWeekScores', () => {
     const report = await syncCurrentWeekScores({ force: true });
 
     expect(syncs.syncSleeperWeeklyScores).toHaveBeenCalledWith(2026, 3);
-    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3);
+    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3, 'admin');
     // So guillotine leagues get a Full Sync rather than a Live-Week Sync.
     expect(guillotineSync.syncActiveGuillotineLeagues).toHaveBeenCalledWith(
       2026,
