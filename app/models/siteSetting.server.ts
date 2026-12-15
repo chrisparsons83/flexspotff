@@ -79,6 +79,31 @@ const SHARED_SETTINGS = {
     kind: 'channel',
     group: 'channels',
   },
+  qbStreamingChannelId: {
+    label: 'QB Streaming Channel ID',
+    kind: 'channel',
+    group: 'sideGames',
+  },
+  spreadPoolChannelId: {
+    label: 'Spread Pool Channel ID',
+    kind: 'channel',
+    group: 'sideGames',
+  },
+  locksChannelId: {
+    label: 'Locks Challenge Channel ID',
+    kind: 'channel',
+    group: 'sideGames',
+  },
+  dfsSurvivorChannelId: {
+    label: 'DFS Survivor Channel ID',
+    kind: 'channel',
+    group: 'sideGames',
+  },
+  survivorChannelId: {
+    label: 'Survivor Channel ID',
+    kind: 'channel',
+    group: 'sideGames',
+  },
   sleeperAdminId: {
     label: 'Admin Sleeper ID',
     description:
@@ -101,7 +126,9 @@ export const SITE_SETTINGS: Record<SiteSettingKey, SiteSettingDefinition> = {
 };
 
 /** The keys of the settings there is one of, by section of the settings page. */
-export const sharedSettingKeys = (group: 'channels' | 'sleeper') =>
+export const sharedSettingKeys = (
+  group: (typeof SHARED_SETTINGS)[keyof typeof SHARED_SETTINGS]['group'],
+) =>
   (Object.keys(SHARED_SETTINGS) as (keyof typeof SHARED_SETTINGS)[]).filter(
     key => SHARED_SETTINGS[key].group === group,
   );

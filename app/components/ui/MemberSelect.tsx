@@ -41,6 +41,82 @@ export function toSelectableMember(user: {
   };
 }
 
+type MemberSearchProps = {
+  members: SelectableMember[];
+  onSelect: (id: string) => void;
+  /** Ticked in the list. */
+  selectedId?: string;
+};
+
+/**
+ * The searchable list of members inside a picker's popover. Each shows their
+ * @username beside their name, so two with the same name can be told apart.
+ */
+export function MemberSearch({
+  members,
+  onSelect,
+  selectedId,
+}: MemberSearchProps) {
+  // Everything a member can be searched by: nicknames change often, so their
+  // @username and past names find them too. cmdk filters on the item value, and
+  // the value here is the member ID so that members sharing a Discord name stay
+  // distinguishable, so the filter has to look these up itself.
+  const searchTextById = useMemo(
+    () =>
+      new Map(
+        members.map(member => [
+          member.id,
+          [
+            member.discordName,
+            member.discordUsername ?? '',
+            ...(member.pastNames ?? []),
+          ]
+            .join('\n')
+            .toLowerCase(),
+        ]),
+      ),
+    [members],
+  );
+
+  return (
+    <Command
+      filter={(value, search) =>
+        (searchTextById.get(value) ?? '').includes(search.toLowerCase()) ? 1 : 0
+      }
+    >
+      <CommandInput placeholder='Search members' />
+      <CommandList>
+        <CommandEmpty>No members match.</CommandEmpty>
+        <CommandGroup>
+          {members.map(member => (
+            <CommandItem
+              key={member.id}
+              value={member.id}
+              onSelect={() => onSelect(member.id)}
+            >
+              <CheckIcon
+                aria-hidden
+                className={cn(
+                  member.id === selectedId ? 'opacity-100' : 'opacity-0',
+                )}
+              />
+              <span className='truncate'>
+                {member.discordName}
+                {member.discordUsername &&
+                  member.discordUsername !== member.discordName && (
+                    <span className='ml-2 text-sm text-muted-foreground'>
+                      @{member.discordUsername}
+                    </span>
+                  )}
+              </span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  );
+}
+
 type Props = {
   name: string;
   members: SelectableMember[];
@@ -64,34 +140,9 @@ export default function MemberSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(defaultValue);
 
-  // cmdk filters on the item value, and the value here is the member ID so that
-  // members sharing a Discord name stay distinguishable. That means the filter
-  // has to look the name back up itself.
-  const namesById = useMemo(
-    () => new Map(members.map(member => [member.id, member.discordName])),
-    [members],
-  );
-
-  // Everything a member can be searched by: nicknames change often, so their
-  // @username and past names find them too.
-  const searchTextById = useMemo(
-    () =>
-      new Map(
-        members.map(member => [
-          member.id,
-          [
-            member.discordName,
-            member.discordUsername ?? '',
-            ...(member.pastNames ?? []),
-          ]
-            .join('\n')
-            .toLowerCase(),
-        ]),
-      ),
-    [members],
-  );
-
-  const selectedName = namesById.get(selectedId);
+  const selectedName = members.find(
+    member => member.id === selectedId,
+  )?.discordName;
 
   return (
     <>
@@ -119,46 +170,14 @@ export default function MemberSelect({
           </button>
         </PopoverTrigger>
         <PopoverContent className='w-72 p-0'>
-          <Command
-            filter={(value, search) =>
-              (searchTextById.get(value) ?? '').includes(search.toLowerCase())
-                ? 1
-                : 0
-            }
-          >
-            <CommandInput placeholder='Search members' />
-            <CommandList>
-              <CommandEmpty>No members match.</CommandEmpty>
-              <CommandGroup>
-                {members.map(member => (
-                  <CommandItem
-                    key={member.id}
-                    value={member.id}
-                    onSelect={() => {
-                      setSelectedId(member.id);
-                      setIsOpen(false);
-                    }}
-                  >
-                    <CheckIcon
-                      aria-hidden
-                      className={cn(
-                        member.id === selectedId ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                    <span className='truncate'>
-                      {member.discordName}
-                      {member.discordUsername &&
-                        member.discordUsername !== member.discordName && (
-                          <span className='ml-2 text-sm text-muted-foreground'>
-                            @{member.discordUsername}
-                          </span>
-                        )}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
+          <MemberSearch
+            members={members}
+            selectedId={selectedId}
+            onSelect={id => {
+              setSelectedId(id);
+              setIsOpen(false);
+            }}
+          />
         </PopoverContent>
       </Popover>
     </>

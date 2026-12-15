@@ -19,6 +19,15 @@ import { prisma } from '~/db.server';
  */
 export type SeasonTotals = Map<number, Map<string, number>>;
 
+/**
+ * Pass `throughWeek` to stop at the end of a week, as the standings stood
+ * then, rather than count the whole season.
+ */
+type TotalsOptions = { throughWeek?: number };
+
+const throughWeek = ({ throughWeek: week }: TotalsOptions) =>
+  week === undefined ? undefined : { lte: week };
+
 const inYears = (years: number[] | undefined) =>
   years ? { in: years } : undefined;
 
@@ -48,9 +57,16 @@ export async function d12SeasonTotals(years?: number[]): Promise<SeasonTotals> {
  */
 export async function qbStreamingSeasonTotals(
   years?: number[],
+  options: TotalsOptions = {},
 ): Promise<SeasonTotals> {
   const selections = await prisma.qBSelection.findMany({
-    where: { qbStreamingWeek: { year: inYears(years), isScored: true } },
+    where: {
+      qbStreamingWeek: {
+        year: inYears(years),
+        week: throughWeek(options),
+        isScored: true,
+      },
+    },
     select: {
       userId: true,
       qbStreamingWeek: { select: { year: true } },
@@ -93,13 +109,18 @@ export async function qbStreamingSeasonTotals(
  */
 export async function spreadPoolSeasonTotals(
   years?: number[],
+  options: TotalsOptions = {},
 ): Promise<SeasonTotals> {
+  const poolWeek = {
+    year: inYears(years),
+    weekNumber: throughWeek(options),
+  };
   const [picks, missed] = await Promise.all([
     prisma.poolGamePick.findMany({
       where: {
         isScored: true,
         amountBet: { gt: 0 },
-        poolGame: { poolWeek: { year: inYears(years) } },
+        poolGame: { poolWeek },
       },
       select: {
         userId: true,
@@ -108,7 +129,7 @@ export async function spreadPoolSeasonTotals(
       },
     }),
     prisma.poolWeekMissed.findMany({
-      where: { poolWeek: { year: inYears(years) } },
+      where: { poolWeek },
       select: {
         userId: true,
         resultWonLoss: true,
@@ -144,12 +165,18 @@ export async function spreadPoolSeasonTotals(
 /** Locks: wins per week, but a week with any loss is worth nothing. */
 export async function locksSeasonTotals(
   years?: number[],
+  options: TotalsOptions = {},
 ): Promise<SeasonTotals> {
   const picks = await prisma.locksGamePick.findMany({
     where: {
       isScored: true,
       isActive: { gt: 0 },
-      locksGame: { locksWeek: { year: inYears(years) } },
+      locksGame: {
+        locksWeek: {
+          year: inYears(years),
+          weekNumber: throughWeek(options),
+        },
+      },
     },
     select: {
       userId: true,
@@ -186,9 +213,14 @@ export async function locksSeasonTotals(
 /** DFS Survivor: points from entries in scored weeks. */
 export async function dfsSurvivorSeasonTotals(
   years?: number[],
+  options: TotalsOptions = {},
 ): Promise<SeasonTotals> {
   const entries = await prisma.dFSSurvivorUserEntry.findMany({
-    where: { year: inYears(years), userWeek: { isScored: true } },
+    where: {
+      year: inYears(years),
+      week: throughWeek(options),
+      userWeek: { isScored: true },
+    },
     select: { userId: true, year: true, points: true },
   });
   return buildDfsSeasonTotals(entries);
