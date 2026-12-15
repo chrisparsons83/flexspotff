@@ -1,5 +1,6 @@
 import { Button } from './button';
 import { Link } from './link';
+import { FOCUS_RING } from './styles';
 import { useLocation } from '@remix-run/react';
 import type { ReactNode } from 'react';
 import { cn } from '~/utils';
@@ -37,7 +38,14 @@ export function DraftBoard<Column>({
   const roundNumbers = Array.from({ length: rounds }, (_, index) => index + 1);
 
   return (
-    <div className='not-prose relative overflow-x-auto'>
+    // Focusable, so the columns past the edge can be scrolled to from the
+    // keyboard.
+    <div
+      className={cn('not-prose relative overflow-x-auto', FOCUS_RING)}
+      role='region'
+      aria-label='Draft board'
+      tabIndex={0}
+    >
       <div
         // Narrow Archivo fits a name in a column a phone's width can hold.
         className='grid gap-1 font-narrow text-sm'
