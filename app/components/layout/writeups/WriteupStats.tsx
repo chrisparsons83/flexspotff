@@ -10,6 +10,7 @@ import { ProfileLink } from '~/components/ui/profile-link';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
+import { Truncate } from '~/components/ui/truncate';
 import type {
   Breakdown,
   OverallRow,
@@ -56,6 +57,7 @@ function MemberPicks({ picks, userId }: { picks: WeekPicks; userId: string }) {
 const memberLink = (row: StandingsRow) => (
   <ProfileLink userId={row.userId}>
     <MemberName
+      nameInTitle
       user={{ discordName: row.name, discordUsername: row.username }}
     />
   </ProfileLink>
@@ -205,6 +207,7 @@ function WeeklyStats({
           nameHeading='Member'
           valueHeadings={[figures.game === 'SPREAD_POOL' ? 'Net' : 'Points']}
           emptyMessage={`No scores yet for week ${week}.`}
+          truncateNames
         />
       </TabsContent>
       <TabsContent value='overall'>
@@ -224,6 +227,7 @@ function WeeklyStats({
             'Moved',
           ]}
           emptyMessage={`No scores through week ${week}.`}
+          truncateNames
         />
       </TabsContent>
       <TabsContent value='breakdown'>
@@ -233,15 +237,34 @@ function WeeklyStats({
   );
 }
 
-function Names({ title, names }: { title: string; names: string[] }) {
+/**
+ * One name in a list. A long name is cut with an ellipsis and shows in full on
+ * hover; whatever follows it, like a team, is kept whole.
+ */
+function NameLine({ name, suffix }: { name: string; suffix?: string }) {
+  return (
+    <li className='flex min-w-0'>
+      <Truncate title={name} className='min-w-0'>
+        {name}
+      </Truncate>
+      {suffix && <span className='shrink-0 whitespace-nowrap'>{suffix}</span>}
+    </li>
+  );
+}
+
+function Names({
+  title,
+  names,
+}: {
+  title: string;
+  names: { name: string; suffix?: string }[];
+}) {
   return (
     <Section as='h3' title={title} className='mt-10'>
       {names.length > 0 ? (
         <ul className='grid gap-1 sm:grid-cols-2'>
-          {names.map((name, index) => (
-            <li key={index} className='truncate'>
-              {name}
-            </li>
+          {names.map(({ name, suffix }, index) => (
+            <NameLine key={index} name={name} suffix={suffix} />
           ))}
         </ul>
       ) : (
@@ -290,11 +313,15 @@ function PoolStats({
       )}
       <Names
         title='Went Out'
-        names={pool.out.map(
-          ({ member, team }) => `${member.name}, ${team ?? 'no pick'}`,
-        )}
+        names={pool.out.map(({ member, team }) => ({
+          name: member.name,
+          suffix: `, ${team ?? 'no pick'}`,
+        }))}
       />
-      <Names title='Still Alive' names={pool.left.map(memberName)} />
+      <Names
+        title='Still Alive'
+        names={pool.left.map(member => ({ name: member.name }))}
+      />
     </Section>
   );
 }
