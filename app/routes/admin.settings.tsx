@@ -146,6 +146,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return typedjson({
     discordPostingOn: isDiscordPostingOn(),
     channels: sharedSettingKeys('channels').map(toField),
+    sideGames: sharedSettingKeys('sideGames').map(toField),
     leagues: LEAGUE_SETTING_KEYS.map(({ league, keys }) => ({
       league,
       settings: keys.map(toField),
@@ -213,7 +214,7 @@ function SettingForm({ setting }: { setting: SettingField }) {
 }
 
 export default function AdminSettingsPage() {
-  const { discordPostingOn, channels, leagues, sleeper } =
+  const { discordPostingOn, channels, sideGames, leagues, sleeper } =
     useTypedLoaderData<typeof loader>();
 
   return (
@@ -228,6 +229,16 @@ export default function AdminSettingsPage() {
       <Section title='Channels' className='mt-0'>
         <div className='grid gap-10'>
           {channels.map(setting => (
+            <SettingForm key={setting.key} setting={setting} />
+          ))}
+        </div>
+      </Section>
+      <Section
+        title='Side Game Channels'
+        description="Each game's weekly writeup posts to its channel. A writeup cannot be posted while its channel is empty."
+      >
+        <div className='grid gap-x-6 gap-y-10 md:grid-cols-2'>
+          {sideGames.map(setting => (
             <SettingForm key={setting.key} setting={setting} />
           ))}
         </div>

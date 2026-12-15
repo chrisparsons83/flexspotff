@@ -1365,6 +1365,7 @@ model User {
   memberAliases        MemberAlias[]
   nameHistory          UserNameHistory[]
   siteSettingsUpdated  SiteSetting[]
+  writeupsPosted       Writeup[]
 
   @@index([mergedIntoId])
 }
@@ -1548,4 +1549,58 @@ model SiteSetting {
   updatedAt   DateTime @updatedAt
   updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   updatedById String?
+}
+
+enum WriteupGame {
+  QB_STREAMING
+  SPREAD_POOL
+  LOCKS
+  DFS_SURVIVOR
+  SURVIVOR
+}
+
+enum WriteupState {
+  DRAFT
+  POSTED
+  SKIPPED
+}
+
+/// An admin's recap of one side game week, posted to that game's Discord
+/// channel with its standings. No row means nobody has started it.
+model Writeup {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  game WriteupGame
+  year Int
+  week Int
+
+  text             String       @default("")
+  includeBreakdown Boolean      @default(true)
+  state            WriteupState @default(DRAFT)
+
+  postedAt   DateTime?
+  postedBy   User?     @relation(fields: [postedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  postedById String?
+
+  /// Who {winner} and {leader} named when the writeup was first posted, so a
+  /// later score correction never renames them. Kept as Discord IDs and names
+  /// rather than members, since that is what the message holds.
+  placeholders     Json?
+  /// The channel the messages are in, which may no longer be the one set.
+  channelId        String?
+  /// Every message sent so far, in order. A draft with some is a post that
+  /// failed partway.
+  messageIds       String[]
+  /// The Discord IDs already pinged, so a retry never pings them again.
+  pingedDiscordIds String[]
+  /// Discord no longer has the messages, so it can only be posted again.
+  messagesGone     Boolean   @default(false)
+  /// Set while a post or edit is being sent, so two at once can't send it
+  /// twice. It is a time so that a crash does not hold it forever.
+  sendingUntil     DateTime?
+
+  @@unique([game, year, week])
+  @@index([postedById])
 }

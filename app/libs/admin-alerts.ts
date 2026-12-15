@@ -3,8 +3,9 @@ export const DISCORD_MESSAGE_LIMIT = 2000;
 
 /**
  * Splits text into messages Discord will accept, breaking between lines so a
- * list never has an entry cut in half. A single line longer than the limit is
- * hard-split, since there is nowhere better to break it.
+ * list never has an entry cut in half. A single line longer than the limit
+ * breaks between words, which also keeps mentions and emoji whole, and only a
+ * word longer than the limit is hard-split.
  */
 export function splitDiscordMessage(
   text: string,
@@ -15,10 +16,14 @@ export function splitDiscordMessage(
 
   for (const line of text.split('\n')) {
     const pieces: string[] = [];
-    for (let start = 0; start < line.length || pieces.length === 0; ) {
-      pieces.push(line.slice(start, start + limit));
-      start += limit;
+    let rest = line;
+    while (rest.length > limit) {
+      const space = rest.lastIndexOf(' ', limit);
+      const end = space > 0 ? space : limit;
+      pieces.push(rest.slice(0, end));
+      rest = rest.slice(space > 0 ? end + 1 : end);
     }
+    pieces.push(rest);
 
     for (const piece of pieces) {
       const next = current ? `${current}\n${piece}` : piece;

@@ -37,6 +37,7 @@ const groups: {
       { label: 'Locks Challenge', to: '/admin/locks-challenge' },
       { label: 'DFS Survivor', to: '/admin/dfs-survivor' },
       { label: 'Waiver Reports', to: '/admin/waivers' },
+      { label: 'Writeups', to: '/admin/writeups' },
     ],
   },
   {

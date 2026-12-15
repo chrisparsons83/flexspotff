@@ -102,7 +102,7 @@ const MERGE_TABLES = [
     label: 'Podcast episodes',
     select: {},
     slotOf: null,
-    // The only table that keys a member with something other than userId.
+    // One of the two tables that key a member with something other than userId.
     column: 'authorId' as const,
   },
   {
@@ -224,12 +224,23 @@ const MERGE_TABLES = [
     slotOf: (row: { year: number }) => String(row.year),
     stayingReason: 'already played DFS Survivor that season',
   },
+  {
+    table: 'writeup',
+    label: 'Writeups posted',
+    select: {},
+    slotOf: null,
+    column: 'postedById' as const,
+  },
 ] as const;
 
 export type MergeTableName = (typeof MERGE_TABLES)[number]['table'];
 
 const columnFor = (table: MergeTableName) =>
-  table === 'episode' ? 'authorId' : 'userId';
+  table === 'episode'
+    ? 'authorId'
+    : table === 'writeup'
+    ? 'postedById'
+    : 'userId';
 
 const pkFor = (table: MergeTableName) =>
   table === 'sleeperUser'
@@ -709,6 +720,7 @@ export async function getMergedUsersWithLeftovers() {
           yahooUsers: true,
           dfsSurvivorUserYears: true,
           dfsSurvivorUserWeeks: true,
+          writeupsPosted: true,
         },
       },
     },

@@ -1,5 +1,6 @@
 import { prisma } from '~/db.server';
 import { getUnmatchedTeams } from '~/libs/members/unmatched.server';
+import { getWriteupProgress } from '~/libs/writeups/weeks.server';
 import { getCurrentNflWeek } from '~/models/nflgame.server';
 import { getRegistrationCountByYear } from '~/models/registration.server';
 import { getScheduledJobRuns } from '~/models/scheduledJobRun.server';
@@ -14,8 +15,9 @@ export type AdminTask = {
 
 /**
  * What needs doing this week, as far as the data can tell: the week's games
- * not set up yet, waiver reports not posted, scheduled jobs that last failed,
- * Sleeper owners not matched to a member, and registration while it is open.
+ * not set up yet, waiver reports and writeups not posted, scheduled jobs that
+ * last failed, Sleeper owners not matched to a member, and registration while
+ * it is open.
  */
 export async function getAdminTasks(): Promise<{
   week: number | null;
@@ -46,6 +48,7 @@ export async function getAdminTasks(): Promise<{
     jobRuns,
     unmatched,
     registrations,
+    writeups,
   ] = await Promise.all([
     week
       ? prisma.poolWeek.findFirst({
@@ -78,6 +81,7 @@ export async function getAdminTasks(): Promise<{
     getScheduledJobRuns(),
     getUnmatchedTeams(year),
     season.isOpenForRegistration ? getRegistrationCountByYear(year) : 0,
+    getWriteupProgress(year),
   ]);
 
   const tasks: AdminTask[] = [];
@@ -117,6 +121,14 @@ export async function getAdminTasks(): Promise<{
         href: '/admin/waivers',
       });
     }
+  }
+
+  if (writeups && writeups.done < writeups.total) {
+    tasks.push({
+      title: `Week ${writeups.week} writeups`,
+      detail: `${writeups.done} of ${writeups.total} posted.`,
+      href: '/admin/writeups',
+    });
   }
 
   const failed = Object.values(jobRuns).filter(

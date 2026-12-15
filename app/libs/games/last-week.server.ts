@@ -34,10 +34,15 @@ const ranked = (week: number, rows: Omit<WeekResult, 'rank'>[]): LastWeek => ({
   ),
 });
 
-/** Each member's two quarterbacks in the newest scored week. */
-async function qbStreaming(year: number) {
-  const week = (await getQBStreamingWeeks(year)).find(
-    qbWeek => qbWeek.isScored,
+/*
+ * Each game's loader reads its newest scored week, or, given a week, that one
+ * as its own standings page shows it, scored or not.
+ */
+
+/** Each member's two quarterbacks in the week. */
+async function qbStreaming(year: number, weekNumber?: number) {
+  const week = (await getQBStreamingWeeks(year)).find(qbWeek =>
+    weekNumber === undefined ? qbWeek.isScored : qbWeek.week === weekNumber,
   );
   if (!week) return null;
   const selections = await getQBSelectionsByWeek(week.id);
@@ -52,16 +57,22 @@ async function qbStreaming(year: number) {
   );
 }
 
-/** What each member won or lost in the newest scored week, missed too. */
-async function spreadPool(year: number) {
-  const week = (await getPoolWeeksByYear(year)).find(
-    poolWeek => poolWeek.isWeekScored,
+/** What each member won or lost in the week, missed too. */
+async function spreadPool(year: number, weekNumber?: number) {
+  const week = (await getPoolWeeksByYear(year)).find(poolWeek =>
+    weekNumber === undefined
+      ? poolWeek.isWeekScored
+      : poolWeek.weekNumber === weekNumber,
   );
   if (!week) return null;
   const [bets, missed] = await Promise.all([
     prisma.poolGamePick.groupBy({
       by: ['userId'],
-      where: { amountBet: { gt: 0 }, poolGame: { poolWeekId: week.id } },
+      where: {
+        amountBet: { gt: 0 },
+        poolGame: { poolWeekId: week.id },
+        ...(weekNumber === undefined ? {} : { isScored: true }),
+      },
       _sum: { resultWonLoss: true },
     }),
     prisma.poolWeekMissed.groupBy({
@@ -88,10 +99,12 @@ async function spreadPool(year: number) {
   );
 }
 
-/** Each member's points and record in the newest scored week. */
-async function locks(year: number) {
-  const week = (await getLocksWeeksByYear(year)).find(
-    locksWeek => locksWeek.isWeekScored,
+/** Each member's points and record in the week. */
+async function locks(year: number, weekNumber?: number) {
+  const week = (await getLocksWeeksByYear(year)).find(locksWeek =>
+    weekNumber === undefined
+      ? locksWeek.isWeekScored
+      : locksWeek.weekNumber === weekNumber,
   );
   if (!week) return null;
   // Only the picks that count: a pick switched to the other side, or to no
@@ -120,20 +133,32 @@ async function locks(year: number) {
   );
 }
 
-/** Each member's lineup in the newest scored DFS Survivor week. */
-async function dfsSurvivor(year: number) {
-  const newest = await prisma.dFSSurvivorUserWeek.findFirst({
-    where: { year, isScored: true },
-    orderBy: { week: 'desc' },
-    select: { week: true },
-  });
-  if (!newest) return null;
+/** Each member's lineup in the DFS Survivor week. */
+async function dfsSurvivor(year: number, weekNumber?: number) {
+  const week =
+    weekNumber ??
+    (
+      await prisma.dFSSurvivorUserWeek.findFirst({
+        where: { year, isScored: true },
+        orderBy: { week: 'desc' },
+        select: { week: true },
+      })
+    )?.week;
+  if (week === undefined) return null;
   const weeks = await prisma.dFSSurvivorUserWeek.findMany({
-    where: { year, week: newest.week, isScored: true },
+    where: {
+      year,
+      week,
+      // Every member has a row for every week from the day they join, so the
+      // weekly standings leave out the ones with nobody in the lineup.
+      ...(weekNumber === undefined
+        ? { isScored: true }
+        : { entries: { some: {} } }),
+    },
     select: { userId: true, entries: { select: { points: true } } },
   });
   return ranked(
-    newest.week,
+    week,
     weeks.map(userWeek => {
       const score = userWeek.entries.reduce(
         (sum, entry) => sum + entry.points,
@@ -144,8 +169,22 @@ async function dfsSurvivor(year: number) {
   );
 }
 
-const LOADERS: Record<WeeklyGame, (year: number) => Promise<LastWeek | null>> =
-  { qbStreaming, spreadPool, locks, dfsSurvivor };
+const LOADERS: Record<
+  WeeklyGame,
+  (year: number, week?: number) => Promise<LastWeek | null>
+> = { qbStreaming, spreadPool, locks, dfsSurvivor };
+
+/**
+ * Everyone in one week of a weekly game, ranked the way its weekly standings
+ * rank it. Nobody for a week the game does not have.
+ */
+export async function getWeekResults(
+  game: WeeklyGame,
+  year: number,
+  week: number,
+): Promise<WeekResult[]> {
+  return (await LOADERS[game](year, week))?.results ?? [];
+}
 
 /**
  * Every weekly game's newest scored week this season, everyone in it ranked

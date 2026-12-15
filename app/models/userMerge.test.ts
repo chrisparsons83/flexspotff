@@ -290,6 +290,30 @@ describe('userMerge', () => {
     );
   });
 
+  it('moves posted writeups, which key the member as postedById', async () => {
+    const [dup, canon, admin] = await Promise.all([
+      makeUser('Dup'),
+      makeUser('Canon'),
+      makeUser('Admin'),
+    ]);
+    const writeup = await prisma.writeup.create({
+      data: {
+        game: 'LOCKS',
+        year: 2026,
+        week: 3,
+        state: 'POSTED',
+        postedById: dup.id,
+      },
+    });
+
+    await mergeUsers(dup.id, canon.id, admin.id);
+
+    expect(
+      (await prisma.writeup.findUnique({ where: { id: writeup.id } }))
+        ?.postedById,
+    ).toBe(canon.id);
+  });
+
   it('keeps the tombstone graph one hop deep', async () => {
     const [a, b, c, admin] = await Promise.all([
       makeUser('A'),

@@ -1,7 +1,8 @@
 import { getCommandsFromLocal } from './client';
 import { applicationCommands } from './types/Command';
 import type { EmbedBuilder } from 'discord.js';
-import { REST, Routes } from 'discord.js';
+import { DiscordAPIError, REST, Routes } from 'discord.js';
+import { SERVER_DISCORD_ID } from '~/utils/constants';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
 import { envSchema } from '~/utils/helpers';
 
@@ -88,38 +89,124 @@ export const getCommands = async (props: GetCommandsProps | null) => {
   }
 };
 
+interface MessageData {
+  content?: string;
+  embeds: EmbedBuilder[];
+  /**
+   * Passed straight through to Discord. `{ parse: [] }` stops every mention in
+   * the message from notifying, which is what the waiver report wants, and
+   * `users` beside it lets through only the Discord IDs listed, which is what a
+   * writeup wants. Leaving it off keeps Discord's default, which the omni
+   * scoring post relies on to actually ping people.
+   */
+  allowed_mentions?: { parse: string[]; users?: string[] };
+}
+
 interface SendMessageProps {
   channelId: string;
-  messageData: {
-    content?: string;
-    embeds: EmbedBuilder[];
-    /**
-     * Passed straight through to Discord. `{ parse: [] }` stops every mention in
-     * the message from notifying, which is what the waiver report wants; leaving
-     * it off keeps Discord's default, which the omni scoring post relies on to
-     * actually ping people.
-     */
-    allowed_mentions?: { parse: string[] };
-  };
+  messageData: MessageData;
 }
-/** Does nothing while Discord posting is off. */
+/**
+ * Returns the ID of the message sent. Does nothing while Discord posting is
+ * off, and returns null.
+ */
 export const sendMessageToChannel = async ({
   channelId,
   messageData,
-}: SendMessageProps) => {
+}: SendMessageProps): Promise<string | null> => {
   if (!isDiscordPostingOn()) {
     console.warn('Discord posting is off, so no message was sent');
-    return;
+    return null;
   }
 
   try {
-    await rest.post(Routes.channelMessages(channelId), {
+    const message = (await rest.post(Routes.channelMessages(channelId), {
       body: { ...messageData },
-    });
+    })) as { id: string } | undefined;
+    return message?.id ?? null;
   } catch (error) {
     console.error('Error sending message:', error);
     throw error;
   }
+};
+
+/** Discord's codes for a message, or the whole channel, that is not there. */
+const GONE_CODES: (number | string)[] = [10008, 10003];
+
+const isGone = (error: unknown) =>
+  error instanceof DiscordAPIError && GONE_CODES.includes(error.code);
+
+interface MessageLocation {
+  channelId: string;
+  messageId: string;
+}
+
+/**
+ * Replaces a message's text and embeds. Says when the message has been deleted
+ * in Discord rather than throwing, since the caller can post it again. Does
+ * nothing while Discord posting is off.
+ */
+export const editChannelMessage = async ({
+  channelId,
+  messageId,
+  messageData,
+}: MessageLocation & { messageData: MessageData }): Promise<
+  'edited' | 'gone' | 'off'
+> => {
+  if (!isDiscordPostingOn()) {
+    console.warn('Discord posting is off, so no message was edited');
+    return 'off';
+  }
+
+  try {
+    await rest.patch(Routes.channelMessage(channelId, messageId), {
+      body: { ...messageData },
+    });
+    return 'edited';
+  } catch (error) {
+    if (isGone(error)) return 'gone';
+    console.error('Error editing message:', error);
+    throw error;
+  }
+};
+
+/**
+ * Deletes a message. One already gone counts as deleted. Does nothing while
+ * Discord posting is off.
+ */
+export const deleteChannelMessage = async ({
+  channelId,
+  messageId,
+}: MessageLocation) => {
+  if (!isDiscordPostingOn()) {
+    console.warn('Discord posting is off, so no message was deleted');
+    return;
+  }
+
+  try {
+    await rest.delete(Routes.channelMessage(channelId, messageId));
+  } catch (error) {
+    if (isGone(error)) return;
+    console.error('Error deleting message:', error);
+    throw error;
+  }
+};
+
+export type ServerEmoji = { id: string; name: string; animated: boolean };
+
+/** The Discord server's custom emoji that can be used right now. */
+export const getServerEmojis = async (): Promise<ServerEmoji[]> => {
+  const emojis = (await rest.get(Routes.guildEmojis(SERVER_DISCORD_ID))) as {
+    id: string | null;
+    name: string | null;
+    animated?: boolean;
+    available?: boolean;
+  }[];
+  return emojis.flatMap(({ id, name, animated, available }) =>
+    id && name && available !== false
+      ? [{ id, name, animated: animated ?? false }]
+      : [],
+  );
 };
 
 interface SetUserRoleProps {
