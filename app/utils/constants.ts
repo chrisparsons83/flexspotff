@@ -2,6 +2,10 @@ export const DAYS_AHEAD = 30;
 export const SERVER_DISCORD_ID = `214093545747906562`;
 export const SERVER_DISCORD_ADMIN_ROLE_ID = `214097556051984385`;
 export const SERVER_DISCORD_PODCAST_ADMIN_ROLE_ID = `1006075042293108746`;
+/**
+ * The placeholder account that holds unclaimed teams, for when nobody has set
+ * a different one on /admin/settings.
+ */
 export const SLEEPER_ADMIN_ID = `329096543967641600`;
 
 export const FIRST_YEAR = 2018;
@@ -18,6 +22,9 @@ export enum Leagues {
   galaxy = 'galaxy',
   monarch = 'monarch',
 }
+/** A league's name as it is shown and as League.name stores it: "Admiral". */
+export const leagueLabel = (league: Leagues) =>
+  league.charAt(0).toUpperCase() + league.slice(1);
 export const isLeagueName = (value: string): value is Leagues =>
   value in Leagues;
 

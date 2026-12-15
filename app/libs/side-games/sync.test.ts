@@ -1097,6 +1097,31 @@ describe('syncSideGameWeeks', () => {
       expect(locksWeekModel.markLocksWeekOpenAlerted).not.toHaveBeenCalled();
     });
 
+    // Recording it would stop production from ever alerting that week, when a
+    // dev machine shares its database.
+    it('leaves the Locks failure marker unset when the alert was skipped', async () => {
+      mockOpeningWeek(13, week13Games);
+      vi.mocked(locksWeekModel.getLocksWeekByYearAndWeek).mockImplementation(
+        async (_year, weekNumber) =>
+          weekNumber === 13
+            ? ({ ...week, weekNumber: 13, isOpen: false } as never)
+            : null,
+      );
+      vi.mocked(locksWeekModel.openLocksWeekWithGames).mockRejectedValue(
+        new Error('transaction failed'),
+      );
+      vi.mocked(adminAlerts.postAdminAlert).mockResolvedValue({
+        status: 'skipped',
+        reason: 'Discord posting is off',
+      });
+
+      const report = await syncSideGameWeeks(tuesdayOpen);
+
+      expect(report.warnings).toEqual([]);
+      expect(adminAlerts.postAdminAlert).toHaveBeenCalled();
+      expect(locksWeekModel.markLocksWeekOpenAlerted).not.toHaveBeenCalled();
+    });
+
     it('reports a failed open alert as a warning without undoing the open', async () => {
       mockOpeningWeek(13, week13Games);
       vi.mocked(adminAlerts.postAdminAlert).mockRejectedValue(
@@ -1462,6 +1487,31 @@ describe('syncSideGameWeeks', () => {
       ]);
       expect(poolWeekModel.createClosedPoolWeekWithLines).toHaveBeenCalled();
       // The marker must stay unset so the next run retries the alert.
+      expect(poolWeekModel.markPoolWeekOpenAlerted).not.toHaveBeenCalled();
+    });
+
+    it('leaves the Spread Pool failure marker unset when the alert was skipped', async () => {
+      mockOpeningWeek(13, week13Games);
+      vi.mocked(poolWeekModel.getPoolWeekByYearAndWeek).mockResolvedValue(null);
+      vi.mocked(poolWeekModel.createClosedPoolWeekWithLines).mockResolvedValue({
+        ...poolWeek,
+        weekNumber: 13,
+        isOpen: false,
+        openAlertedAt: null,
+      } as never);
+      globalThis.fetch = vi.fn(async () => ({
+        ok: true,
+        json: async () => [week13Odds[0]],
+      })) as unknown as typeof fetch;
+      vi.mocked(adminAlerts.postAdminAlert).mockResolvedValue({
+        status: 'skipped',
+        reason: 'Discord posting is off',
+      });
+
+      const report = await syncSideGameWeeks(tuesdayOpen);
+
+      expect(report.warnings).toEqual([]);
+      expect(poolWeekModel.createClosedPoolWeekWithLines).toHaveBeenCalled();
       expect(poolWeekModel.markPoolWeekOpenAlerted).not.toHaveBeenCalled();
     });
 

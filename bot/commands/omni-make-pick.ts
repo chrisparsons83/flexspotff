@@ -28,6 +28,7 @@ import {
 import type { User } from '~/models/user.server';
 import { getUserByDiscordId } from '~/models/user.server';
 import { SPORTS_LIST } from '~/utils/constants';
+import { isDiscordPostingOn } from '~/utils/discord-posting';
 
 export const data = new SlashCommandBuilder()
   .setName('omni-make-pick')
@@ -271,6 +272,8 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
         content: `Your pick has been entered.`,
         components: [],
       });
+      // The pick is saved; only announcing it to the channel is skipped.
+      if (!isDiscordPostingOn()) return;
       if (!interaction.channel) {
         return interaction.followUp('Could not find channel');
       }

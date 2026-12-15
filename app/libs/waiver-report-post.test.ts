@@ -6,14 +6,18 @@ import * as waiverSync from './waiver-sync.server';
 import { embedLength } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as leagueModel from '~/models/league.server';
+import * as settingModel from '~/models/siteSetting.server';
 import * as waiverModel from '~/models/waiver.server';
+import * as discordPosting from '~/utils/discord-posting';
 
 vi.mock('../../bot/utils');
 vi.mock('./waiver-sync.server');
 vi.mock('./sleeper/api.server');
 vi.mock('./sleeper/owners.server');
 vi.mock('~/models/league.server');
+vi.mock('~/models/siteSetting.server');
 vi.mock('~/models/waiver.server');
+vi.mock('~/utils/discord-posting');
 vi.mock('~/db.server', () => ({
   prisma: {},
 }));
@@ -55,6 +59,7 @@ describe('postWaiverReports', () => {
     // resetAllMocks, not clearAllMocks: the latter leaves an unconsumed
     // `*Once` implementation queued for whichever test runs next.
     vi.resetAllMocks();
+    vi.mocked(discordPosting.isDiscordPostingOn).mockReturnValue(true);
     vi.mocked(ownersModule.getOwnerToUserIdMap).mockResolvedValue(new Map());
     vi.mocked(sleeperApi.getLeagueUsers).mockResolvedValue([] as never);
     vi.mocked(waiverSync.syncLeagueWaivers).mockResolvedValue({
@@ -205,11 +210,42 @@ describe('postWaiverReports', () => {
 
     expect(results[0].status).toBe('posted');
     expect(results[1].status).toBe('error');
-    expect(results[1].message).toContain('DRAGON_WAIVER_CHANNEL_ID');
+    expect(results[1].message).toContain('No waiver channel is set for Dragon');
     expect(botUtils.sendMessageToChannel).toHaveBeenCalledTimes(1);
     expect(
       vi.mocked(botUtils.sendMessageToChannel).mock.calls[0][0].channelId,
     ).toBe(CHANNEL);
+  });
+
+  it('posts to the channels on the settings page by default', async () => {
+    vi.mocked(settingModel.getLeagueSettings).mockResolvedValue(CHANNELS);
+
+    const results = await postWaiverReports({ year: 2026, week: 3 });
+
+    expect(settingModel.getLeagueSettings).toHaveBeenCalledWith(
+      'WaiverChannelId',
+    );
+    expect(results[0].status).toBe('posted');
+    expect(
+      vi.mocked(botUtils.sendMessageToChannel).mock.calls[0][0].channelId,
+    ).toBe(CHANNEL);
+  });
+
+  // Recording it would stop production from ever posting that week, when a dev
+  // machine shares its database.
+  it('records nothing while Discord posting is off', async () => {
+    vi.mocked(discordPosting.isDiscordPostingOn).mockReturnValue(false);
+
+    const results = await postWaiverReports({
+      year: 2026,
+      week: 3,
+      channelIds: CHANNELS,
+    });
+
+    expect(results[0].status).toBe('error');
+    expect(results[0].message).toContain('Discord posting is off');
+    expect(botUtils.sendMessageToChannel).not.toHaveBeenCalled();
+    expect(waiverModel.recordWaiverReport).not.toHaveBeenCalled();
   });
 
   it('ignores leagues that are not one of the five', async () => {

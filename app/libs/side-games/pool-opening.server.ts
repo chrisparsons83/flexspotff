@@ -84,8 +84,8 @@ export const spreadPoolOpener: SideGameOpener = {
 /**
  * Posts the one first-failure alert and records it. The alert comes after the
  * week's write, and a failed post only becomes a warning: the marker is set
- * only when the post returned, so a Discord outage leaves it unset and the next
- * run retries the alert.
+ * only when the alert was posted, so a Discord outage, or a run with posting off
+ * or no channel set, leaves it unset and a later run still sends the alert.
  */
 async function failOpen(
   poolWeek: PoolWeek,
@@ -101,7 +101,7 @@ async function failOpen(
       `**Spread Pool** week ${week} failed to open: ${reason}`,
     );
     if (result.status === 'skipped') console.warn(result.reason);
-    posted = true;
+    posted = result.status === 'posted';
   } catch (error) {
     warning = `Admin alert failed for Spread Pool week ${week}: ${
       error instanceof Error ? error.message : String(error)

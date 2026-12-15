@@ -31,10 +31,10 @@ Update these values in `.env`:
 - `DISCORD_SECRET`: client secret from the same page
 - `SESSION_SECRET`: optional, sets the session encryption string
 
-> **Important:** Leave `OMNI_CHANNEL_ID`, `OMNI_ROLE_ID`, and
-> `LEAGUE_ANNOUNCEMENT_CHANNEL_ID` unset (they are commented out in
-> `.env.example`). Without these, no Discord notifications will fire if you use
-> admin routes while developing.
+> **Important:** Leave `DISCORD_POSTING` off. The Discord channel and role IDs
+> live in the database (set on `/admin/settings`), so a copy of production's
+> data has the real ones in it. With posting off, nothing is sent to Discord and
+> no roles are assigned if you use admin routes while developing.
 
 Then run migrations and start the dev server:
 
@@ -159,6 +159,11 @@ The container runs `npm run start:production`, which applies pending Prisma
 migrations and then starts the website, the Discord bot and the job scheduler
 together (`scripts/start-production.mjs`). If any of the three exits, the
 container stops so Docker restarts it.
+
+The server's env needs `DISCORD_POSTING=on`, or production posts nothing to
+Discord. The channel and role IDs are set on `/admin/settings`. On its first
+start, the container copies them from the env vars they used to live in
+(`jobs/copy-env-settings.ts`); after that those vars can be removed.
 
 The workflow reads these repository secrets: `VULTR_USERNAME`, `VULTR_API_KEY`,
 `PROD_DATABASE_URL`, `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER` and
