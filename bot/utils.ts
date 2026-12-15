@@ -2,6 +2,7 @@ import { getCommandsFromLocal } from './client';
 import { applicationCommands } from './types/Command';
 import type { EmbedBuilder } from 'discord.js';
 import { REST, Routes } from 'discord.js';
+import { isDiscordPostingOn } from '~/utils/discord-posting';
 import { envSchema } from '~/utils/helpers';
 
 const env = envSchema.parse(process.env);
@@ -101,10 +102,16 @@ interface SendMessageProps {
     allowed_mentions?: { parse: string[] };
   };
 }
+/** Does nothing while Discord posting is off. */
 export const sendMessageToChannel = async ({
   channelId,
   messageData,
 }: SendMessageProps) => {
+  if (!isDiscordPostingOn()) {
+    console.warn('Discord posting is off, so no message was sent');
+    return;
+  }
+
   try {
     await rest.post(Routes.channelMessages(channelId), {
       body: { ...messageData },
@@ -121,11 +128,17 @@ interface SetUserRoleProps {
   roleId: string;
 }
 
+/** Does nothing while Discord posting is off. */
 export const setUserRole = async ({
   guildId,
   userId,
   roleId,
 }: SetUserRoleProps) => {
+  if (!isDiscordPostingOn()) {
+    console.warn('Discord posting is off, so no role was assigned');
+    return;
+  }
+
   try {
     await rest.put(Routes.guildMemberRole(guildId, userId, roleId));
     console.log(

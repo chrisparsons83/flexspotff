@@ -5,6 +5,8 @@ import { getLeagueUsers } from '~/libs/sleeper/api.server';
 import { getOwnerToUserIdMap } from '~/libs/sleeper/owners.server';
 import { syncLeagueWaivers } from '~/libs/waiver-sync.server';
 import { getLeaguesByYear } from '~/models/league.server';
+import type { LeagueSettingValues } from '~/models/siteSetting.server';
+import { getLeagueSettings } from '~/models/siteSetting.server';
 import type { WaiverTransactionWithRelations } from '~/models/waiver.server';
 import {
   getWaiverReport,
@@ -13,7 +15,7 @@ import {
 } from '~/models/waiver.server';
 import type { Leagues } from '~/utils/constants';
 import { isLeagueName, leagueEmbedColor } from '~/utils/constants';
-import { envSchema } from '~/utils/helpers';
+import { isDiscordPostingOn } from '~/utils/discord-posting';
 
 /**
  * Discord allows 4096 characters in an embed description. Pack well short of it
@@ -320,23 +322,12 @@ async function getSleeperNames(sleeperLeagueId: string) {
   }
 }
 
-export type LeagueChannelIds = Partial<Record<Leagues, string>>;
-
 /**
  * Each league posts its waiver report to its own channel, so managers only see
- * the league they follow. Read lazily rather than at module load so importing
- * this file - which the unit tests do - does not require a full environment.
+ * the league they follow. The channels are set on /admin/settings.
  */
-export const leagueWaiverChannelIds = (): LeagueChannelIds => {
-  const env = envSchema.parse(process.env);
-  return {
-    admiral: env.ADMIRAL_WAIVER_CHANNEL_ID,
-    champions: env.CHAMPIONS_WAIVER_CHANNEL_ID,
-    dragon: env.DRAGON_WAIVER_CHANNEL_ID,
-    galaxy: env.GALAXY_WAIVER_CHANNEL_ID,
-    monarch: env.MONARCH_WAIVER_CHANNEL_ID,
-  };
-};
+export const leagueWaiverChannelIds = () =>
+  getLeagueSettings('WaiverChannelId');
 
 export type PostWaiverReportsArgs = {
   year: number;
@@ -360,9 +351,9 @@ export type PostWaiverReportsArgs = {
   preview?: boolean;
   /**
    * Where each league's report is posted, keyed by lowercase league name.
-   * Defaults to the configured mapping.
+   * Defaults to the channels set on /admin/settings.
    */
-  channelIds?: LeagueChannelIds;
+  channelIds?: LeagueSettingValues;
 };
 
 export type WaiverReportResult = {
@@ -407,8 +398,9 @@ export async function postWaiverReports({
   if (leagues.length === 0) return [];
 
   // Resolved once: every league reads from the same mapping, and when posting is
-  // skipped entirely (a preview) the environment is never touched.
-  const channels = channelIds ?? (preview ? {} : leagueWaiverChannelIds());
+  // skipped entirely (a preview) the settings are never read.
+  const channels =
+    channelIds ?? (preview ? {} : await leagueWaiverChannelIds());
 
   // Read once and share: this walks every member row, so leaving it to each
   // league would run that query five times concurrently.
@@ -511,6 +503,20 @@ export async function postWaiverReports({
         continue;
       }
 
+      // Sending would quietly do nothing, and the report must not be recorded as
+      // posted: a database shared with another environment would then never get
+      // the real one.
+      if (!isDiscordPostingOn()) {
+        results.push({
+          leagueName: league.name,
+          week,
+          status: 'error',
+          transactionCount: transactions.length,
+          message: 'Discord posting is off, so nothing was posted.',
+        });
+        continue;
+      }
+
       const channelId = channels[league.name.toLowerCase() as Leagues];
 
       if (!channelId) {
@@ -519,9 +525,7 @@ export async function postWaiverReports({
           week,
           status: 'error',
           transactionCount: transactions.length,
-          message: `No waiver channel configured for ${
-            league.name
-          } (set ${league.name.toUpperCase()}_WAIVER_CHANNEL_ID).`,
+          message: `No waiver channel is set for ${league.name}. Set it on /admin/settings.`,
         });
         continue;
       }

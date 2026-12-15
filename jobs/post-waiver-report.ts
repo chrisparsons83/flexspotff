@@ -6,11 +6,18 @@ import {
 } from '../app/libs/waiver-report.server.js';
 import { wednesdayMidnightPacific } from '../app/libs/waiver-sync.server.js';
 import { getCurrentSeason } from '../app/models/season.server.js';
+import { isDiscordPostingOn } from '../app/utils/discord-posting.js';
 
 runJob('post-waiver-report', async () => {
   console.log('Starting waiver report job...');
 
-  const channelIds = leagueWaiverChannelIds();
+  if (!isDiscordPostingOn()) {
+    const message = 'Discord posting is off, skipping waiver report';
+    console.log(message);
+    return { message };
+  }
+
+  const channelIds = await leagueWaiverChannelIds();
   if (!Object.values(channelIds).some(Boolean)) {
     const message = 'No league waiver channels are set, skipping waiver report';
     console.log(message);

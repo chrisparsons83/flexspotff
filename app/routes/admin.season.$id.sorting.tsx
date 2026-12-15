@@ -28,10 +28,14 @@ import { getDraftSlotPreferencesByUser } from '~/models/draftSlotPreference.serv
 import { getLeaguesByYear } from '~/models/league.server';
 import { getRegistrationsByYear } from '~/models/registration.server';
 import { getSeasonById } from '~/models/season.server';
+import type { LeagueSettingValues } from '~/models/siteSetting.server';
+import { getLeagueSettings, getSetting } from '~/models/siteSetting.server';
 import { authenticator, requireAdmin } from '~/services/auth.server';
 import { cn } from '~/utils';
+import type { Leagues } from '~/utils/constants';
 import { SERVER_DISCORD_ID, leagueEmbedColor } from '~/utils/constants';
-import { envSchema, shuffleArray } from '~/utils/helpers';
+import { isDiscordPostingOn } from '~/utils/discord-posting';
+import { shuffleArray } from '~/utils/helpers';
 
 type PlayerTier = 'champions' | 'tier2';
 
@@ -161,8 +165,6 @@ const AnnouncementDataSchema = z.object({
   champions: z.array(AnnouncementPlayerSchema),
 });
 
-const env = envSchema.parse(process.env);
-
 // Every league drafts with exactly 12 players, including Champions.
 const GROUP_SIZE = 12;
 
@@ -180,16 +182,6 @@ const MAX_SLOT_COMBINATIONS = 15_000;
 // bot/utils.ts queues and retries around Discord's rate limits on its own, so
 // this only needs to keep the request from taking minutes.
 const ROLE_ASSIGNMENT_CONCURRENCY = 5;
-
-// League.name is stored capitalized ("Admiral"), so keys are lowercased on
-// lookup -- same convention as LEAGUE_EMBED_COLORS in utils/constants.
-const leagueRoleIds: Record<string, string | undefined> = {
-  admiral: env.ADMIRAL_ROLE_ID,
-  champions: env.CHAMPIONS_ROLE_ID,
-  dragon: env.DRAGON_ROLE_ID,
-  galaxy: env.GALAXY_ROLE_ID,
-  monarch: env.MONARCH_ROLE_ID,
-};
 
 interface RoleAssignmentTarget {
   player: AnnouncementPlayer;
@@ -307,17 +299,19 @@ function buildChampionsSlotOptions({
  * Assigns one player their league's Discord role. Never throws -- a failure for
  * one player must not stop the rest, so problems come back to be fixed by hand.
  */
-async function assignLeagueRole({
-  player,
-  leagueName,
-}: RoleAssignmentTarget): Promise<RoleAssignmentFailure | null> {
-  const roleId = leagueRoleIds[leagueName.toLowerCase()];
+async function assignLeagueRole(
+  { player, leagueName }: RoleAssignmentTarget,
+  leagueRoleIds: LeagueSettingValues,
+): Promise<RoleAssignmentFailure | null> {
+  // League.name is stored capitalized ("Admiral"), so it is lowercased for the
+  // lookup -- same convention as LEAGUE_EMBED_COLORS in utils/constants.
+  const roleId = leagueRoleIds[leagueName.toLowerCase() as Leagues];
 
   if (!roleId) {
     return {
       discordName: player.discordName,
       leagueName,
-      reason: `No role ID configured for ${leagueName} (set ${leagueName.toUpperCase()}_ROLE_ID).`,
+      reason: `No role is set for ${leagueName}. Set it on /admin/settings.`,
     };
   }
 
@@ -351,6 +345,7 @@ async function assignLeagueRole({
  */
 async function assignLeagueRoles(
   targets: RoleAssignmentTarget[],
+  leagueRoleIds: LeagueSettingValues,
 ): Promise<RoleAssignmentFailure[]> {
   const failures: RoleAssignmentFailure[] = [];
 
@@ -360,7 +355,9 @@ async function assignLeagueRoles(
     index += ROLE_ASSIGNMENT_CONCURRENCY
   ) {
     const batch = targets.slice(index, index + ROLE_ASSIGNMENT_CONCURRENCY);
-    const results = await Promise.all(batch.map(assignLeagueRole));
+    const results = await Promise.all(
+      batch.map(target => assignLeagueRole(target, leagueRoleIds)),
+    );
     failures.push(...results.filter((r): r is RoleAssignmentFailure => !!r));
   }
 
@@ -622,12 +619,28 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       embeds.push(embed);
     });
 
-    if (!env.LEAGUE_ANNOUNCEMENT_CHANNEL_ID) {
+    if (!isDiscordPostingOn()) {
       return typedjson({
-        error: 'League announcement channel not configured.',
+        error:
+          'Discord posting is off here, so nothing was announced and no roles were assigned.',
         ...preservedState,
       });
     }
+
+    const announcementChannelId = await getSetting(
+      'leagueAnnouncementChannelId',
+    );
+    if (!announcementChannelId) {
+      return typedjson({
+        error:
+          'No league announcements channel is set. Set it on /admin/settings.',
+        ...preservedState,
+      });
+    }
+
+    // Read before anything is sent, so a failed read can't leave the groups
+    // announced with no roles given out.
+    const leagueRoleIds = await getLeagueSettings('RoleId');
 
     // Send to Discord first -- roles are only assigned once the announcement
     // itself has landed.
@@ -637,7 +650,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         embeds.length,
       );
       await sendMessageToChannel({
-        channelId: env.LEAGUE_ANNOUNCEMENT_CHANNEL_ID,
+        channelId: announcementChannelId,
         messageData: {
           embeds: embeds,
         },
@@ -667,7 +680,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       })),
     ];
 
-    const roleFailures = await assignLeagueRoles(roleTargets);
+    const roleFailures = await assignLeagueRoles(roleTargets, leagueRoleIds);
 
     if (roleFailures.length > 0) {
       return typedjson({

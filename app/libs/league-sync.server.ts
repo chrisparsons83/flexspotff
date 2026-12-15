@@ -1,6 +1,5 @@
 import { syncAdp } from './syncs.server';
 import { DateTime } from 'luxon';
-import { env } from 'process';
 import { ZodError } from 'zod';
 import {
   getDraft,
@@ -10,6 +9,7 @@ import {
 } from '~/libs/sleeper/api.server';
 import { getOwnerToUserIdMap } from '~/libs/sleeper/owners.server';
 import { updateLeague, type League } from '~/models/league.server';
+import { getSetting } from '~/models/siteSetting.server';
 import { createTeam, getTeams, updateTeam } from '~/models/team.server';
 import { reclassifyRegularSeasonGames } from '~/models/teamgame.server';
 import { SLEEPER_ADMIN_ID } from '~/utils/constants';
@@ -76,13 +76,11 @@ export async function syncLeague(
   }
 
   // Sync teams
+  const adminSleeperId = await getSetting('sleeperAdminId');
   const teamPromises = [];
   for (const sleeperTeam of sleeperTeams) {
     // Skip admin teams
-    if (
-      !sleeperTeam.owner_id ||
-      sleeperTeam.owner_id === env.FFDISCORDADMIN_SLEEPER_ID
-    ) {
+    if (!sleeperTeam.owner_id || sleeperTeam.owner_id === adminSleeperId) {
       continue;
     }
 

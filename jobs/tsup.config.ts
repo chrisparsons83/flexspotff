@@ -18,7 +18,8 @@ if (missing.length > 0) {
 }
 
 export default defineConfig({
-  entry: [...SCHEDULED_JOB_ENTRIES],
+  // copy-env-settings runs at startup rather than on a schedule.
+  entry: [...SCHEDULED_JOB_ENTRIES, 'jobs/copy-env-settings.ts'],
   format: ['cjs'],
   target: 'node18',
   outDir: './build/jobs',

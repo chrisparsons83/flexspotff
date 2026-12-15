@@ -3,12 +3,14 @@ import * as syncs from './syncs.server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { League } from '~/models/league.server';
 import * as leagueModel from '~/models/league.server';
+import * as settingModel from '~/models/siteSetting.server';
 import * as teamModel from '~/models/team.server';
 import * as teamGameModel from '~/models/teamgame.server';
 import * as userModel from '~/models/user.server';
 
 vi.mock('./syncs.server');
 vi.mock('~/models/league.server');
+vi.mock('~/models/siteSetting.server');
 vi.mock('~/models/team.server');
 vi.mock('~/models/teamgame.server');
 vi.mock('~/models/user.server');
@@ -185,6 +187,25 @@ describe('syncLeague', () => {
     expect(teamModel.createTeam).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'canonical-1' }),
     );
+  });
+
+  it("skips the teams of the admin's Sleeper account", async () => {
+    vi.mocked(userModel.getUsersIncludingMerged).mockResolvedValue([]);
+    vi.mocked(settingModel.getSetting).mockResolvedValueOnce('owner-1');
+
+    await syncLeague(league);
+
+    expect(settingModel.getSetting).toHaveBeenCalledWith('sleeperAdminId');
+    expect(teamModel.createTeam).not.toHaveBeenCalled();
+  });
+
+  it("syncs every team when the admin's Sleeper account is not set", async () => {
+    vi.mocked(userModel.getUsersIncludingMerged).mockResolvedValue([]);
+    vi.mocked(settingModel.getSetting).mockResolvedValueOnce(null);
+
+    await syncLeague(league);
+
+    expect(teamModel.createTeam).toHaveBeenCalledTimes(1);
   });
 
   it('stores the draft date Sleeper reports, without touching other columns', async () => {
