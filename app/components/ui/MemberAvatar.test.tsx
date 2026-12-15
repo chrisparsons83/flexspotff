@@ -69,6 +69,33 @@ describe('MemberName', () => {
     expect(screen.getByText('Panda')).toHaveAttribute('title', '@pandabair');
   });
 
+  it('puts the full name ahead of the @username on hover when asked to', () => {
+    render(
+      <MemberName
+        fullName
+        user={{
+          discordName: 'Planks #DARNOLDMOGSURPOVERTYTEAM',
+          discordUsername: 'planks',
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText('Planks #DARNOLDMOGSURPOVERTYTEAM'),
+    ).toHaveAttribute('title', 'Planks #DARNOLDMOGSURPOVERTYTEAM (@planks)');
+  });
+
+  it('shows the full name alone on hover when there is no other username', () => {
+    render(
+      <MemberName
+        fullName
+        user={{ discordName: 'Panda', discordUsername: 'Panda' }}
+      />,
+    );
+
+    expect(screen.getByText('Panda')).toHaveAttribute('title', 'Panda');
+  });
+
   it('has no tooltip when there is nothing more to say', () => {
     render(
       <MemberName
