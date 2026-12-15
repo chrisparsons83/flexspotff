@@ -5,11 +5,11 @@ type Props = {
   };
   className?: string;
   /**
-   * Puts the full name in the hover text too, ahead of the @username, for a
+   * Puts the name itself in the hover text too, ahead of the @username, for a
    * name that a narrow table may cut short. Its own title takes precedence
    * over one on a parent, so the parent cannot say this instead.
    */
-  fullName?: boolean;
+  nameInTitle?: boolean;
 };
 
 /**
@@ -19,12 +19,12 @@ type Props = {
 export default function MemberName({
   user,
   className,
-  fullName = false,
+  nameInTitle = false,
 }: Props) {
   const handle = user.discordUsername;
   const username =
     handle && handle !== user.discordName ? `@${handle}` : undefined;
-  const title = fullName
+  const title = nameInTitle
     ? username
       ? `${user.discordName} (${username})`
       : user.discordName

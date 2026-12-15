@@ -115,6 +115,15 @@ const meta: Meta<typeof WriteupStats> = {
   title: 'Writeups/WriteupStats',
   component: WriteupStats,
   parameters: { remix: { rootData } },
+  decorators: [
+    // The writeup page's stats column at its narrowest beside the editor, on a
+    // 1024px screen. A story at full width would never cut a name.
+    Story => (
+      <div className='max-w-[353px]'>
+        <Story />
+      </div>
+    ),
+  ],
 };
 export default meta;
 
@@ -166,7 +175,7 @@ const survivor: SurvivorFigures = {
       id: 'pool-1',
       name: 'Survivor Pool',
       summary: null,
-      out: [{ member: LONG, team: 'Kansas City Chiefs' }],
+      out: [{ member: LONG, team: 'KC' }],
       left: [SHORT],
       winners: null,
     },

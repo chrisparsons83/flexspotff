@@ -34,9 +34,15 @@ type Props = {
    * Cuts a name too long for the room the other columns leave, with an
    * ellipsis, rather than letting the table scroll sideways. Off by default so
    * the public boards render as they always have.
+   *
+   * The table adds no hover text, so a `name` that may be cut has to carry its
+   * own `title`.
    */
   truncateNames?: boolean;
 };
+
+/** A column that takes only its content's width, leaving the rest to the name. */
+const FIT_CONTENT = 'w-px whitespace-nowrap';
 
 /**
  * The one leaderboard table.
@@ -97,7 +103,7 @@ export default function LeaderboardTable({
               <td
                 className={cn(
                   'text-right text-muted-foreground',
-                  truncateNames && 'w-px whitespace-nowrap',
+                  truncateNames && FIT_CONTENT,
                 )}
               >
                 {entry.rank}
@@ -151,10 +157,7 @@ export default function LeaderboardTable({
               {entry.values.map((value, valueIndex) => (
                 <td
                   key={valueHeadings[valueIndex] ?? valueIndex}
-                  className={cn(
-                    'text-right',
-                    truncateNames && 'w-px whitespace-nowrap',
-                  )}
+                  className={cn('text-right', truncateNames && FIT_CONTENT)}
                 >
                   {value}
                 </td>

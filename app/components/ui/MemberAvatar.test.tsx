@@ -72,7 +72,7 @@ describe('MemberName', () => {
   it('puts the full name ahead of the @username on hover when asked to', () => {
     render(
       <MemberName
-        fullName
+        nameInTitle
         user={{
           discordName: 'Planks #DARNOLDMOGSURPOVERTYTEAM',
           discordUsername: 'planks',
@@ -88,7 +88,7 @@ describe('MemberName', () => {
   it('shows the full name alone on hover when there is no other username', () => {
     render(
       <MemberName
-        fullName
+        nameInTitle
         user={{ discordName: 'Panda', discordUsername: 'Panda' }}
       />,
     );
