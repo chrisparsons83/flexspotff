@@ -60,6 +60,7 @@ import {
   getTeamGamesByYearAndWeek,
   updateTeamGame,
 } from '~/models/teamgame.server';
+import { LAST_REGULAR_SEASON_WEEK } from '~/utils/nfl-weeks';
 import { isRegularSeasonWeek } from '~/utils/seasonStructure';
 
 export async function syncAdp(league: League) {
@@ -147,14 +148,18 @@ export async function syncNflGameWeek(
   const games = (await Promise.all(promises)).flatMap(result => result.scores);
 
   // If we don't have any weeks created, this is where we create the weeks for the season.
+  // Only the regular season has season weeks; postseason games are stored
+  // without one.
   if (seasonWeeks.length === 0) {
-    const weekStart = games.reduce<Map<number, Date>>((acc, cur) => {
-      const curDate = DateTime.fromISO(cur.metadata.date_time).toJSDate();
-      const accDate =
-        acc.get(cur.week) || DateTime.now().plus({ years: 10 }).toJSDate();
-      acc.set(cur.week, curDate < accDate ? curDate : accDate);
-      return acc;
-    }, new Map());
+    const weekStart = games
+      .filter(game => game.week <= LAST_REGULAR_SEASON_WEEK)
+      .reduce<Map<number, Date>>((acc, cur) => {
+        const curDate = DateTime.fromISO(cur.metadata.date_time).toJSDate();
+        const accDate =
+          acc.get(cur.week) || DateTime.now().plus({ years: 10 }).toJSDate();
+        acc.set(cur.week, curDate < accDate ? curDate : accDate);
+        return acc;
+      }, new Map());
     const weekUpdatePromises: Promise<SeasonWeek>[] = [];
     for (const [week, firstGameDate] of weekStart.entries()) {
       const firstGameDateLuxon = DateTime.fromJSDate(firstGameDate).setZone(

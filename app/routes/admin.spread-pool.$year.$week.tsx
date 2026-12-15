@@ -88,7 +88,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 
       // The same fetch the automation uses; a missing key still throws the
       // message this page has always shown.
-      const spreadMapping = await fetchSpreadLines(nflGames);
+      const spreadMapping = await fetchSpreadLines(year, weekNumber, nflGames);
 
       return typedjson({
         message: 'Game spreads have been populated.',

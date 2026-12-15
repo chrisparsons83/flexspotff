@@ -305,6 +305,19 @@ export const sleeperStatsJson = z.record(
     fum_rec: z.number().optional(),
     safe: z.number().optional(),
     sack: z.number().optional(),
+    // The player who scored the game's first touchdown; Parlay Challenge.
+    first_td: z.number().optional(),
+    // A defender's own sacks, halves included; Parlay Challenge.
+    idp_sack: z.number().optional(),
+    // Touchdowns for Parlay Challenge props. `anytime_tds` is Sleeper's own
+    // count of every touchdown a player scored; `st_td` is a return and
+    // `idp_def_td` a defender's score, which Sleeper keeps apart from the
+    // rushing and receiving ones. A D/ST row has `def_td` for its defence's
+    // scores and `def_st_td` for its returns.
+    anytime_tds: z.number().optional(),
+    st_td: z.number().optional(),
+    idp_def_td: z.number().optional(),
+    def_td: z.number().optional(),
     blk_kick: z.number().optional(),
     tkl_loss: z.number().optional(),
     fgm_0_19: z.number().optional(),

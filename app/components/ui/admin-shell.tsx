@@ -35,6 +35,7 @@ const groups: {
       { label: 'Spread Pool Weeks', to: '/admin/spread-pool' },
       { label: 'QB Streaming Weeks', to: '/admin/qb-streaming' },
       { label: 'Locks Challenge', to: '/admin/locks-challenge' },
+      { label: 'Parlay Challenge', to: '/admin/parlay-challenge' },
       { label: 'DFS Survivor', to: '/admin/dfs-survivor' },
       { label: 'Waiver Reports', to: '/admin/waivers' },
     ],

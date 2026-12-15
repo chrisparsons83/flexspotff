@@ -15,6 +15,7 @@ vi.mock('~/services/auth.server', () => ({
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/models/nflgame.server');
+vi.mock('~/models/nflweekgameodds.server');
 vi.mock('~/models/poolgame.server');
 vi.mock('~/models/poolweek.server');
 vi.mock('~/models/season.server');
@@ -111,10 +112,9 @@ describe('admin.spread-pool.$year.$week action', () => {
     vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue([]);
     vi.mocked(poolGameModel.getPoolGamesByYearAndWeek).mockResolvedValue([]);
     process.env.SPREADS_API_KEY = 'test-key';
-    globalThis.fetch = vi.fn(async () => ({
-      ok: true,
-      json: async () => oddsResponse,
-    })) as unknown as typeof fetch;
+    globalThis.fetch = vi.fn(
+      async () => new Response(JSON.stringify(oddsResponse)),
+    ) as unknown as typeof fetch;
   });
 
   afterEach(() => {

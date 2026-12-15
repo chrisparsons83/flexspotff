@@ -2,6 +2,12 @@ import { syncSideGameWeeks } from './sync.server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as adminAlerts from '~/libs/admin-alerts.server';
 import * as playerWeekScores from '~/libs/dfs-survivor/player-week-scores.server';
+import {
+  CREDITS,
+  WEEK6_EVENT_IDS,
+  stubOddsApi,
+} from '~/libs/parlay/__fixtures__/odds-api-stub';
+import { WEEK6_NFL_GAMES, WEEK6_OPENS } from '~/libs/parlay/__fixtures__/week6';
 import * as sleeper from '~/libs/sleeper/api.server';
 import * as syncs from '~/libs/syncs.server';
 import * as dfsEntryModel from '~/models/dfssurvivoruserentry.server';
@@ -10,6 +16,10 @@ import * as locksGameModel from '~/models/locksgame.server';
 import * as locksPickModel from '~/models/locksgamepicks.server';
 import * as locksWeekModel from '~/models/locksweek.server';
 import * as nflGameModel from '~/models/nflgame.server';
+import * as parlayModel from '~/models/parlay.server';
+import * as parlayLineModel from '~/models/parlayline.server';
+import * as parlayWeekModel from '~/models/parlayweek.server';
+import * as playerModel from '~/models/players.server';
 import * as poolGameModel from '~/models/poolgame.server';
 import * as poolGamePickModel from '~/models/poolgamepicks.server';
 import * as poolWeekModel from '~/models/poolweek.server';
@@ -29,6 +39,11 @@ vi.mock('~/models/locksgame.server');
 vi.mock('~/models/locksgamepicks.server');
 vi.mock('~/models/locksweek.server');
 vi.mock('~/models/nflgame.server');
+vi.mock('~/models/nflweekgameodds.server');
+vi.mock('~/models/parlay.server');
+vi.mock('~/models/parlayline.server');
+vi.mock('~/models/parlayweek.server');
+vi.mock('~/models/players.server');
 vi.mock('~/models/season.server');
 vi.mock('~/models/dfssurvivorweek.server');
 vi.mock('~/models/poolgame.server');
@@ -159,6 +174,7 @@ const week13Odds = oddsFor([
 ]);
 
 const realFetch = globalThis.fetch;
+const jsonResponse = (body: unknown) => new Response(JSON.stringify(body));
 const realSpreadsApiKey = process.env.SPREADS_API_KEY;
 
 function mockOpeningWeek(weekNumber: number, games: unknown[]) {
@@ -170,10 +186,9 @@ describe('syncSideGameWeeks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.SPREADS_API_KEY = 'test-key';
-    globalThis.fetch = vi.fn(async () => ({
-      ok: true,
-      json: async () => week13Odds,
-    })) as unknown as typeof fetch;
+    globalThis.fetch = vi.fn(async () =>
+      jsonResponse(week13Odds),
+    ) as unknown as typeof fetch;
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       year: 2026,
     } as never);
@@ -219,6 +234,20 @@ describe('syncSideGameWeeks', () => {
     );
     vi.mocked(dfsWeekModel.getDfsSurvivorWeeksWithEntries).mockResolvedValue(
       [],
+    );
+    // Every Parlay Challenge week starts scored, so neither of its halves
+    // touches the other games' tests; the Parlay tests override this.
+    vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockImplementation(
+      async (year, weekNumber) =>
+        ({
+          id: `parlay-week-${weekNumber}`,
+          year,
+          weekNumber,
+          isOpen: true,
+          isWeekScored: true,
+          autoManaged: true,
+          openAlertedAt: null,
+        } as never),
     );
     vi.mocked(adminAlerts.postAdminAlert).mockResolvedValue({
       status: 'posted',
@@ -1158,10 +1187,9 @@ describe('syncSideGameWeeks', () => {
         closedWeek as never,
       );
       // Only the first matchup has a DraftKings line.
-      globalThis.fetch = vi.fn(async () => ({
-        ok: true,
-        json: async () => [week13Odds[0]],
-      })) as unknown as typeof fetch;
+      globalThis.fetch = vi.fn(async () =>
+        jsonResponse([week13Odds[0]]),
+      ) as unknown as typeof fetch;
 
       const report = await syncSideGameWeeks(tuesdayOpen);
 
@@ -1221,10 +1249,9 @@ describe('syncSideGameWeeks', () => {
         },
         week13Odds[1],
       ];
-      globalThis.fetch = vi.fn(async () => ({
-        ok: true,
-        json: async () => noPointOdds,
-      })) as unknown as typeof fetch;
+      globalThis.fetch = vi.fn(async () =>
+        jsonResponse(noPointOdds),
+      ) as unknown as typeof fetch;
 
       const report = await syncSideGameWeeks(tuesdayOpen);
 
@@ -1340,10 +1367,9 @@ describe('syncSideGameWeeks', () => {
           return poolRow as never;
         },
       );
-      globalThis.fetch = vi.fn(async () => ({
-        ok: true,
-        json: async () => [week13Odds[0]],
-      })) as unknown as typeof fetch;
+      globalThis.fetch = vi.fn(async () =>
+        jsonResponse([week13Odds[0]]),
+      ) as unknown as typeof fetch;
 
       const first = await syncSideGameWeeks(tuesdayOpen);
       const second = await syncSideGameWeeks(tuesdayOpen);
@@ -1445,10 +1471,9 @@ describe('syncSideGameWeeks', () => {
       vi.mocked(poolWeekModel.createClosedPoolWeekWithLines).mockResolvedValue(
         closedWeek as never,
       );
-      globalThis.fetch = vi.fn(async () => ({
-        ok: true,
-        json: async () => [week13Odds[0]],
-      })) as unknown as typeof fetch;
+      globalThis.fetch = vi.fn(async () =>
+        jsonResponse([week13Odds[0]]),
+      ) as unknown as typeof fetch;
       vi.mocked(adminAlerts.postAdminAlert).mockRejectedValue(
         new Error('Missing Access'),
       );
@@ -1483,10 +1508,9 @@ describe('syncSideGameWeeks', () => {
       vi.mocked(poolWeekModel.createClosedPoolWeekWithLines).mockResolvedValue(
         closedWeek as never,
       );
-      globalThis.fetch = vi.fn(async () => ({
-        ok: true,
-        json: async () => [week13Odds[0]],
-      })) as unknown as typeof fetch;
+      globalThis.fetch = vi.fn(async () =>
+        jsonResponse([week13Odds[0]]),
+      ) as unknown as typeof fetch;
       vi.mocked(adminAlerts.postAdminAlert)
         .mockRejectedValueOnce(new Error('Missing Access'))
         .mockResolvedValueOnce({ status: 'posted', messages: 1 });
@@ -1500,6 +1524,462 @@ describe('syncSideGameWeeks', () => {
       expect(second.warnings).toEqual([]);
       expect(adminAlerts.postAdminAlert).toHaveBeenCalledTimes(2);
       expect(poolWeekModel.markPoolWeekOpenAlerted).toHaveBeenCalledTimes(1);
+    });
+  });
+  describe('the Parlay Challenge', () => {
+    // Week 6 is the coming week: Thursday's game is the first kickoff, so it
+    // opens at 8am EDT on Tuesday 6 October. The fetch is the recorded
+    // DraftKings pull, so no test can spend a real credit.
+    const parlayWeek = {
+      id: 'parlay-week-6',
+      createdAt: new Date('2026-10-06T06:00:00Z'),
+      updatedAt: new Date('2026-10-06T06:00:00Z'),
+      year: 2026,
+      weekNumber: 6,
+      isOpen: false,
+      isWeekScored: false,
+      autoManaged: true,
+      openAlertedAt: null,
+      linesFetchedAt: null,
+    };
+    const fullBoardCredits =
+      CREDITS.gameOdds + CREDITS.props * WEEK6_EVENT_IDS.length;
+
+    const parlayAlerts = () =>
+      vi
+        .mocked(adminAlerts.postAdminAlert)
+        .mock.calls.map(([message]) => message)
+        .filter(message => message.includes('Parlay Challenge'));
+
+    beforeEach(() => {
+      mockOpeningWeek(6, WEEK6_NFL_GAMES);
+      // The other openers already have week 6 open, so only Parlay runs.
+      vi.mocked(locksWeekModel.getLocksWeekByYearAndWeek).mockResolvedValue({
+        ...week,
+        weekNumber: 6,
+      } as never);
+      vi.mocked(poolWeekModel.getPoolWeekByYearAndWeek).mockResolvedValue({
+        ...poolWeek,
+        weekNumber: 6,
+      } as never);
+      vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+        null,
+      );
+      vi.mocked(parlayWeekModel.createAndOpenParlayWeek).mockResolvedValue({
+        ...parlayWeek,
+        isOpen: true,
+      } as never);
+      vi.mocked(
+        parlayWeekModel.createClosedParlayWeekWithLines,
+      ).mockResolvedValue(parlayWeek as never);
+      vi.mocked(parlayWeekModel.writeParlayWeekLines).mockResolvedValue({
+        parlayWeek,
+        created: 0,
+        withdrawn: 0,
+      } as never);
+      vi.mocked(parlayWeekModel.openParlayWeekWithLines).mockResolvedValue({
+        parlayWeek: { ...parlayWeek, isOpen: true },
+        created: 0,
+        withdrawn: 0,
+      } as never);
+      vi.mocked(parlayLineModel.getParlayLineCoverage).mockResolvedValue([]);
+      vi.mocked(playerModel.getPlayersOnNflTeams).mockResolvedValue([]);
+    });
+
+    describe('opening', () => {
+      it('opens at 8am Tuesday with every game on the board, and says what it spent', async () => {
+        const api = stubOddsApi();
+
+        const report = await syncSideGameWeeks(WEEK6_OPENS);
+
+        expect(report.errors).toEqual([]);
+        expect(report.opened).toEqual([
+          {
+            game: 'Parlay Challenge',
+            week: 6,
+            detail: `4 games are on the board (${fullBoardCredits} Odds API credits spent, 480 left)`,
+          },
+        ]);
+        expect(api.propCalls()).toHaveLength(WEEK6_EVENT_IDS.length);
+        const [year, weekNumber, lines] = vi.mocked(
+          parlayWeekModel.createAndOpenParlayWeek,
+        ).mock.calls[0];
+        expect([year, weekNumber]).toEqual([2026, 6]);
+        expect(new Set(lines.map(line => line.nflGameId))).toEqual(
+          new Set(WEEK6_NFL_GAMES.map(game => game.id)),
+        );
+        expect(lines.some(line => line.market === 'player_anytime_td')).toBe(
+          true,
+        );
+        expect(parlayAlerts()).toEqual([
+          expect.stringContaining('week 6 has been opened'),
+        ]);
+      });
+
+      it('does not open, or spend a credit, before 8am Tuesday', async () => {
+        const api = stubOddsApi();
+
+        const report = await syncSideGameWeeks(
+          new Date('2026-10-06T11:59:00Z'),
+        );
+
+        expect(report.opened).toEqual([]);
+        expect(api.fetchMock).not.toHaveBeenCalled();
+        expect(parlayWeekModel.createAndOpenParlayWeek).not.toHaveBeenCalled();
+        expect(
+          parlayWeekModel.createClosedParlayWeekWithLines,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('leaves a week an admin owns alone, without calling the Odds API', async () => {
+        const api = stubOddsApi();
+        vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+          { ...parlayWeek, autoManaged: false },
+        );
+
+        const report = await syncSideGameWeeks(WEEK6_OPENS);
+
+        expect(report.opened).toEqual([]);
+        expect(api.fetchMock).not.toHaveBeenCalled();
+        expect(parlayWeekModel.writeParlayWeekLines).not.toHaveBeenCalled();
+        expect(parlayWeekModel.openParlayWeekWithLines).not.toHaveBeenCalled();
+      });
+
+      it('never refreshes an open week on its own', async () => {
+        const api = stubOddsApi();
+        vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+          { ...parlayWeek, isOpen: true },
+        );
+
+        const report = await syncSideGameWeeks(
+          new Date('2026-10-07T12:00:00Z'),
+        );
+
+        expect(report.opened).toEqual([]);
+        expect(api.fetchMock).not.toHaveBeenCalled();
+      });
+
+      it('holds a partial board in a closed week and alerts once', async () => {
+        stubOddsApi({ withoutGameLines: [WEEK6_EVENT_IDS[3]] });
+
+        const report = await syncSideGameWeeks(WEEK6_OPENS);
+
+        expect(report.opened).toEqual([]);
+        expect(report.errors).toEqual([]);
+        expect(parlayWeekModel.createAndOpenParlayWeek).not.toHaveBeenCalled();
+        const [, , lines] = vi.mocked(
+          parlayWeekModel.createClosedParlayWeekWithLines,
+        ).mock.calls[0];
+        // Every game's props still came, so the admin sees all it has.
+        expect(lines.length).toBeGreaterThan(0);
+        expect(parlayWeekModel.markParlayWeekOpenAlerted).toHaveBeenCalledWith(
+          parlayWeek,
+        );
+        expect(parlayAlerts()).toEqual([
+          expect.stringContaining(
+            'week 6 failed to open: 1 game has no lines.',
+          ),
+        ]);
+      });
+
+      it('retries quietly, asking only for the props the week lacks', async () => {
+        const api = stubOddsApi({ withoutGameLines: [WEEK6_EVENT_IDS[3]] });
+        const waiting = {
+          ...parlayWeek,
+          openAlertedAt: new Date('2026-10-06T12:00:00Z'),
+        };
+        vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+          waiting,
+        );
+        // The first attempt stored game lines and props for three games.
+        vi.mocked(parlayLineModel.getParlayLineCoverage).mockResolvedValue(
+          WEEK6_NFL_GAMES.slice(0, 3).flatMap(game => [
+            { nflGameId: game.id, market: 'spreads' },
+            { nflGameId: game.id, market: 'player_anytime_td' },
+          ]),
+        );
+
+        const report = await syncSideGameWeeks(
+          new Date('2026-10-06T18:00:00Z'),
+        );
+
+        expect(report.opened).toEqual([]);
+        expect(api.propCalls()).toHaveLength(1);
+        expect(api.propCalls()[0].pathname).toContain(WEEK6_EVENT_IDS[3]);
+        expect(parlayWeekModel.writeParlayWeekLines).toHaveBeenCalledWith(
+          waiting,
+          expect.any(Array),
+          {
+            gameLines: WEEK6_NFL_GAMES.slice(0, 3).map(game => game.id),
+            props: [WEEK6_NFL_GAMES[3].id],
+          },
+        );
+        expect(
+          parlayWeekModel.markParlayWeekOpenAlerted,
+        ).not.toHaveBeenCalled();
+        expect(parlayAlerts()).toEqual([]);
+      });
+
+      it('opens on a later retry once the last game is priced', async () => {
+        stubOddsApi();
+        const waiting = {
+          ...parlayWeek,
+          openAlertedAt: new Date('2026-10-06T12:00:00Z'),
+        };
+        vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+          waiting,
+        );
+        vi.mocked(parlayLineModel.getParlayLineCoverage).mockResolvedValue(
+          WEEK6_NFL_GAMES.flatMap(game => [
+            { nflGameId: game.id, market: 'player_anytime_td' },
+          ]),
+        );
+
+        const report = await syncSideGameWeeks(
+          new Date('2026-10-07T00:00:00Z'),
+        );
+
+        expect(report.opened).toEqual([
+          {
+            game: 'Parlay Challenge',
+            week: 6,
+            detail: `4 games are on the board (${CREDITS.gameOdds} Odds API credits spent, 480 left)`,
+          },
+        ]);
+        expect(parlayWeekModel.openParlayWeekWithLines).toHaveBeenCalledWith(
+          waiting,
+          expect.any(Array),
+          expect.objectContaining({ props: [] }),
+        );
+      });
+
+      it('alerts once naming a missing API key, without calling the API', async () => {
+        const api = stubOddsApi();
+        delete process.env.SPREADS_API_KEY;
+
+        const report = await syncSideGameWeeks(WEEK6_OPENS);
+
+        expect(report.opened).toEqual([]);
+        expect(api.fetchMock).not.toHaveBeenCalled();
+        expect(
+          parlayWeekModel.createClosedParlayWeekWithLines,
+        ).toHaveBeenCalledWith(2026, 6, []);
+        expect(parlayAlerts()).toEqual([
+          expect.stringContaining('SPREADS_API_KEY is missing.'),
+        ]);
+      });
+
+      it('opens a game whose props failed with its game lines, and warns', async () => {
+        stubOddsApi({ failProps: [WEEK6_EVENT_IDS[0]] });
+
+        const report = await syncSideGameWeeks(WEEK6_OPENS);
+
+        expect(report.opened.map(action => action.game)).toEqual([
+          'Parlay Challenge',
+        ]);
+        expect(report.warnings).toEqual([
+          expect.stringContaining('props failed to load for 1 game'),
+        ]);
+      });
+
+      it('never opens week 18', async () => {
+        const api = stubOddsApi();
+        mockOpeningWeek(
+          18,
+          WEEK6_NFL_GAMES.map(game => ({ ...game, week: 18 })),
+        );
+
+        const report = await syncSideGameWeeks(WEEK6_OPENS);
+
+        expect(report.opened).toEqual([]);
+        expect(api.fetchMock).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('scoring', () => {
+      const dallasGame = {
+        ...WEEK6_NFL_GAMES[0],
+        status: 'complete',
+        homeTeamScore: 27,
+        awayTeamScore: 17,
+      };
+      const spread = {
+        id: 'line-dal-spread',
+        parlayWeekId: 'parlay-week-6',
+        nflGameId: dallasGame.id,
+        nflGame: dallasGame,
+        market: 'spreads',
+        selection: 'Dallas Cowboys',
+        playerName: null,
+        player: null,
+        point: -8.5,
+        priceAmerican: -110,
+        result: 'PENDING',
+      };
+      const firstTd = {
+        ...spread,
+        id: 'line-first-td',
+        market: 'player_1st_td',
+        selection: 'Yes',
+        playerName: 'CeeDee Lamb',
+        player: { sleeperId: '6786' },
+        point: null,
+        priceAmerican: 600,
+      };
+      const parlayWith = (...lines: { id: string }[]) => ({
+        id: 'parlay-1',
+        userId: 'user-1',
+        slot: 1,
+        legs: lines.map(line => ({ lineId: line.id, line })),
+      });
+      const now = new Date('2026-10-13T04:00:00Z');
+
+      beforeEach(() => {
+        // Locks and the Spread Pool have already scored week 6.
+        vi.mocked(locksWeekModel.getLocksWeekByYearAndWeek).mockResolvedValue({
+          ...week,
+          weekNumber: 6,
+          isWeekScored: true,
+        } as never);
+        vi.mocked(poolWeekModel.getPoolWeekByYearAndWeek).mockResolvedValue({
+          ...poolWeek,
+          weekNumber: 6,
+          isWeekScored: true,
+        } as never);
+        vi.mocked(nflGameModel.getCurrentNflWeek).mockResolvedValue(6);
+        vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue([
+          dallasGame,
+        ] as never);
+        vi.mocked(
+          parlayWeekModel.getParlayWeekByYearAndWeek,
+        ).mockImplementation(async (_year, weekNumber) =>
+          weekNumber === 6 ? { ...parlayWeek, isOpen: true } : null,
+        );
+      });
+
+      it('scores a completed open week once, grading each parlay, and alerts the hits', async () => {
+        const moneyline = {
+          ...spread,
+          id: 'line-dal-ml',
+          market: 'h2h',
+          point: null,
+          priceAmerican: -400,
+        };
+        vi.mocked(parlayLineModel.getPickedParlayLines).mockResolvedValue([
+          spread,
+          moneyline,
+        ] as never);
+        vi.mocked(parlayModel.getParlaysByWeek).mockResolvedValue([
+          parlayWith(spread, moneyline),
+        ] as never);
+
+        const report = await syncSideGameWeeks(now);
+
+        expect(report.scored).toEqual([
+          { game: 'Parlay Challenge', week: 6, detail: '1 of 1 parlay hit' },
+        ]);
+        expect(parlayLineModel.updateParlayLineResults).toHaveBeenCalledWith([
+          { id: 'line-dal-spread', before: 'PENDING', result: 'WON' },
+          { id: 'line-dal-ml', before: 'PENDING', result: 'WON' },
+        ]);
+        const [[grade]] = vi.mocked(parlayModel.updateParlayGrades).mock
+          .calls[0];
+        expect(grade).toEqual(
+          expect.objectContaining({ id: 'parlay-1', result: 'WON' }),
+        );
+        // A team's moneyline and its own spread win together, so the pair
+        // is priced as a same-game parlay, under the plain product.
+        expect(grade.decimalOdds).toBeLessThan((1 + 100 / 110) * 1.25);
+        expect(grade.decimalOdds).toBeGreaterThan(1.25);
+        expect(parlayWeekModel.updateParlayWeek).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: 'parlay-week-6',
+            isWeekScored: true,
+            autoManaged: true,
+          }),
+        );
+        // Game lines settle from the score; Sleeper is not asked.
+        expect(sleeper.getWeeklyStats).not.toHaveBeenCalled();
+        expect(parlayAlerts()).toEqual([
+          expect.stringContaining('week 6 has been scored. 1 of 1 parlay hit'),
+        ]);
+      });
+
+      it('leaves the week alone while any of its games is still to play', async () => {
+        vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue([
+          { ...dallasGame, status: 'in_game' },
+        ] as never);
+
+        const report = await syncSideGameWeeks(now);
+
+        expect(report.scored).toEqual([]);
+        expect(parlayModel.updateParlayGrades).not.toHaveBeenCalled();
+        expect(parlayWeekModel.updateParlayWeek).not.toHaveBeenCalled();
+      });
+
+      it('keeps a week waiting on a player nobody could match, quietly', async () => {
+        // First touchdown settles from Sleeper now; only a prop whose player
+        // matched no one is left to an admin.
+        const unmatched = { ...firstTd, player: null };
+        vi.mocked(parlayLineModel.getPickedParlayLines).mockResolvedValue([
+          spread,
+          unmatched,
+        ] as never);
+        vi.mocked(parlayModel.getParlaysByWeek).mockResolvedValue([
+          parlayWith(spread, unmatched),
+        ] as never);
+
+        const report = await syncSideGameWeeks(now);
+
+        expect(report.scored).toEqual([]);
+        expect(parlayModel.updateParlayGrades).toHaveBeenCalledWith([
+          expect.objectContaining({ id: 'parlay-1', result: 'PENDING' }),
+        ]);
+        expect(parlayWeekModel.updateParlayWeek).not.toHaveBeenCalled();
+        expect(parlayAlerts()).toEqual([]);
+      });
+
+      it('scores a parlay already lost, even with a leg still to settle by hand', async () => {
+        const lostSpread = { ...spread, point: -10.5 };
+        const unmatched = { ...firstTd, player: null };
+        vi.mocked(parlayLineModel.getPickedParlayLines).mockResolvedValue([
+          lostSpread,
+          unmatched,
+        ] as never);
+        vi.mocked(parlayModel.getParlaysByWeek).mockResolvedValue([
+          parlayWith(lostSpread, unmatched),
+        ] as never);
+
+        const report = await syncSideGameWeeks(now);
+
+        expect(report.scored).toEqual([
+          { game: 'Parlay Challenge', week: 6, detail: '0 of 1 parlay hit' },
+        ]);
+      });
+
+      it('leaves a week that never opened alone, since nothing was entered', async () => {
+        vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+          parlayWeek,
+        );
+
+        const report = await syncSideGameWeeks(now);
+
+        expect(report.scored).toEqual([]);
+        expect(parlayLineModel.getPickedParlayLines).not.toHaveBeenCalled();
+      });
+
+      it('leaves a week an admin owns alone', async () => {
+        vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+          { ...parlayWeek, isOpen: true, autoManaged: false },
+        );
+
+        const report = await syncSideGameWeeks(now);
+
+        expect(report.scored).toEqual([]);
+        expect(syncs.syncNflGameWeek).not.toHaveBeenCalledWith(2026, [6], {
+          removeStaleGames: false,
+        });
+      });
     });
   });
 });

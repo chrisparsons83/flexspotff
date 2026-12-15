@@ -1,5 +1,6 @@
 import type { NFLGame } from '@prisma/client';
 import { prisma } from '~/db.server';
+import { LAST_REGULAR_SEASON_WEEK } from '~/utils/nfl-weeks';
 
 export type { NFLGame } from '@prisma/client';
 
@@ -45,30 +46,41 @@ export async function getWeekNflGames(
  *
  * There is no `Season.currentWeek` column and Sleeper's NFL state is only
  * fetched by sync jobs, so this derives it from the schedule we already store.
+ * Postseason games (weeks 19 to 22) are left out: every game that asks for
+ * the current week runs on the regular season.
  */
 export async function getCurrentNflWeek(
   year: NFLGame['year'],
   now: Date,
 ): Promise<number | null> {
   const upcoming = await prisma.nFLGame.findFirst({
-    where: { year, gameStartTime: { gt: now } },
+    where: {
+      year,
+      week: { lte: LAST_REGULAR_SEASON_WEEK },
+      gameStartTime: { gt: now },
+    },
     orderBy: [{ week: 'asc' }, { gameStartTime: 'asc' }],
     select: { week: true },
   });
   if (upcoming) return upcoming.week;
 
   const last = await prisma.nFLGame.findFirst({
-    where: { year },
+    where: { year, week: { lte: LAST_REGULAR_SEASON_WEEK } },
     orderBy: { week: 'desc' },
     select: { week: true },
   });
   return last?.week ?? null;
 }
 
+/**
+ * Regular season games in progress, which is what wakes the live score sync.
+ * A postseason game drives none of its scoreboards.
+ */
 export async function getActiveNflGames() {
   return prisma.nFLGame.aggregate({
     where: {
       status: NFLGameStatus.InGame,
+      week: { lte: LAST_REGULAR_SEASON_WEEK },
     },
     _count: {
       id: true,
@@ -84,6 +96,24 @@ export async function getLiveNflWeeks(year: NFLGame['year']) {
     distinct: ['week'],
   });
   return new Set(games.map(game => game.week));
+}
+
+/**
+ * The weeks of a season whose stored games have all kicked off. A week with
+ * no games stored yet, like a playoff round before its bracket is set, is not
+ * among them.
+ */
+export async function getKickedOffNflWeeks(year: NFLGame['year'], now: Date) {
+  const weeks = await prisma.nFLGame.groupBy({
+    by: ['week'],
+    where: { year },
+    _max: { gameStartTime: true },
+  });
+  return new Set(
+    weeks
+      .filter(week => week._max.gameStartTime && week._max.gameStartTime <= now)
+      .map(week => week.week),
+  );
 }
 
 export async function upsertNflGame(game: GameCreate) {

@@ -6,6 +6,8 @@ import { Table } from '~/components/ui/table';
 export type EntryWeek = {
   id: string;
   week: number;
+  /** In place of "Week 6", e.g. a playoff round. */
+  label?: string;
   /** "Open", "Scored", "Not open yet". */
   status: string;
 };
@@ -21,7 +23,7 @@ export default function EntryWeeks({ weeks }: { weeks: EntryWeek[] }) {
           {weeks.map(week => (
             <tr key={week.id}>
               <td>
-                <Link to={week.id}>Week {week.week}</Link>
+                <Link to={week.id}>{week.label ?? `Week ${week.week}`}</Link>
               </td>
               <td className='text-muted-foreground'>{week.status}</td>
             </tr>

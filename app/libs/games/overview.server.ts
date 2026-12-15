@@ -4,6 +4,12 @@ import { DFS_SURVIVOR_LAST_WEEK } from '~/libs/dfs-survivor/slots';
 import { fSquaredThroughWeek } from '~/libs/f-squared/through-week';
 import { getSeasonLeaders, HISTORY_PODIUM } from '~/libs/games/history.server';
 import { getLastWeeks, type WeeklyGame } from '~/libs/games/last-week.server';
+import { formatAmerican } from '~/libs/parlay/odds';
+import { weekLabel } from '~/libs/parlay/standings';
+import {
+  currentParlayPhase,
+  parlayLeaderboard,
+} from '~/libs/parlay/standings.server';
 import { entryLabel, poolTitle } from '~/libs/survivor/views';
 import { getLocksWeeksByYear } from '~/models/locksweek.server';
 import { getCurrentNflWeek } from '~/models/nflgame.server';
@@ -12,6 +18,7 @@ import {
   getOmniSeason,
   getOmniStandings,
 } from '~/models/omniseason.server';
+import { getParlayWeeksByYear } from '~/models/parlayweek.server';
 import { getPoolWeeksByYear } from '~/models/poolweek.server';
 import type { SeasonTotals } from '~/models/profile/sideGameSeasons.server';
 import {
@@ -29,15 +36,21 @@ import { BRACKT_URL } from '~/utils/brackt';
 
 type WeekState = { week: number; isOpen: boolean; isScored: boolean };
 
-/** Where a weekly game stands, in a few words. */
-const weekStatus = (state: WeekState | null) =>
+/**
+ * Where a weekly game stands, in a few words. `label` names a week another
+ * way, such as a playoff round.
+ */
+const weekStatus = (
+  state: WeekState | null,
+  label: (week: number) => string = week => `Week ${week}`,
+) =>
   !state
     ? 'No weeks yet'
     : state.isScored
-    ? `Through week ${state.week}`
+    ? `Through ${label(state.week).replace(/^Week/, 'week')}`
     : state.isOpen
-    ? `Week ${state.week} open for picks`
-    : `Week ${state.week} not open yet`;
+    ? `${label(state.week)} open for picks`
+    : `${label(state.week)} not open yet`;
 
 /**
  * DFS Survivor's week, as the other weekly games have one. Every week of its
@@ -109,29 +122,43 @@ export async function getGamesOverview(
   const years = year ? [year] : [];
   const noTotals: SeasonTotals = new Map();
 
-  const [qb, pool, locks, dfs, survivor, omni, fSquaredTeams, ...totals] =
-    await Promise.all([
-      year ? getQBStreamingWeeks(year) : [],
-      year ? getPoolWeeksByYear(year) : [],
-      year ? getLocksWeeksByYear(year) : [],
-      year ? dfsSurvivorWeek(year) : null,
-      getLatestSurvivorPools(),
-      getLatestOmniPodium(),
-      year
-        ? prisma.team.findMany({
-            where: { league: { year } },
-            select: {
-              pointsFor: true,
-              TeamGames: { select: { week: true, pointsScored: true } },
-            },
-          })
-        : [],
-      year ? qbStreamingSeasonTotals(years) : noTotals,
-      year ? spreadPoolSeasonTotals(years) : noTotals,
-      year ? locksSeasonTotals(years) : noTotals,
-      year ? dfsSurvivorSeasonTotals(years) : noTotals,
-      year ? fSquaredSeasonTotals(years) : noTotals,
-    ] as const);
+  const [
+    qb,
+    pool,
+    locks,
+    parlay,
+    parlayTable,
+    dfs,
+    survivor,
+    omni,
+    fSquaredTeams,
+    ...totals
+  ] = await Promise.all([
+    year ? getQBStreamingWeeks(year) : [],
+    year ? getPoolWeeksByYear(year) : [],
+    year ? getLocksWeeksByYear(year) : [],
+    year ? getParlayWeeksByYear(year) : [],
+    year
+      ? currentParlayPhase(year).then(phase => parlayLeaderboard(year, phase))
+      : [],
+    year ? dfsSurvivorWeek(year) : null,
+    getLatestSurvivorPools(),
+    getLatestOmniPodium(),
+    year
+      ? prisma.team.findMany({
+          where: { league: { year } },
+          select: {
+            pointsFor: true,
+            TeamGames: { select: { week: true, pointsScored: true } },
+          },
+        })
+      : [],
+    year ? qbStreamingSeasonTotals(years) : noTotals,
+    year ? spreadPoolSeasonTotals(years) : noTotals,
+    year ? locksSeasonTotals(years) : noTotals,
+    year ? dfsSurvivorSeasonTotals(years) : noTotals,
+    year ? fSquaredSeasonTotals(years) : noTotals,
+  ] as const);
 
   const [qbLeaders, poolLeaders, locksLeaders, dfsLeaders, fSquaredLeaders] =
     year
@@ -201,6 +228,7 @@ export async function getGamesOverview(
   const qbWeek = qb[0];
   const poolWeek = pool.find(week => week.isOpen) ?? pool[0];
   const locksWeek = locks.find(week => week.isOpen) ?? locks[0];
+  const parlayWeek = parlay.find(week => week.isOpen) ?? parlay[0];
 
   /** The entry page for a week, if the reader can still enter it. */
   const entryHref = (
@@ -268,6 +296,32 @@ export async function getGamesOverview(
       rows: leaderRows(locksLeaders, points => `${points}`),
       lastWeek: weekTop('locks'),
       empty: NO_SCORES,
+    },
+    {
+      name: 'Parlay Challenge',
+      to: '/games/parlay-challenge',
+      status: weekStatus(
+        parlayWeek
+          ? {
+              week: parlayWeek.weekNumber,
+              isOpen: parlayWeek.isOpen,
+              isScored: parlayWeek.isWeekScored,
+            }
+          : null,
+        weekLabel,
+      ),
+      statusHref: entryHref(
+        'parlay-challenge',
+        parlayWeek && { ...parlayWeek, isScored: parlayWeek.isWeekScored },
+      ),
+      // The current board's longest hits; one member can hold several rows.
+      rows: parlayTable.slice(0, leaders).map(row => ({
+        key: row.parlayId,
+        rank: row.rank,
+        user: row.user,
+        value: formatAmerican(row.americanOdds),
+      })),
+      empty: 'No hits yet this season.',
     },
     {
       name: 'DFS Survivor',

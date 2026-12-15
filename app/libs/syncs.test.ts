@@ -180,6 +180,39 @@ describe('syncNflGameWeek', () => {
     expect(nflGameModel.deleteUnreferencedNflGames).toHaveBeenCalledWith([]);
   });
 
+  it('stores a postseason round under its own week, and makes no season week from it', async () => {
+    vi.mocked(seasonWeekModel.getSeasonWeeksBySeason).mockResolvedValue([]);
+    // Sleeper's client has already renumbered the Wild Card round as 19.
+    vi.mocked(sleeperApi.getNflScores).mockResolvedValue({
+      scores: [
+        { ...sleeperGame('202530126', 19), status: 'complete' },
+        {
+          ...sleeperGame('202530100', 19),
+          metadata: {
+            home_team: 'TBD',
+            away_team: 'SF',
+            date_time: '2027-01-11T01:15:00Z',
+          },
+        },
+      ],
+    });
+
+    await syncNflGameWeek(2026, [19]);
+
+    expect(sleeperApi.getNflScores).toHaveBeenCalledWith(2026, 19);
+    // The placeholder's TBD matches no team, so only the real game is kept.
+    expect(nflGameModel.upsertNflGame).toHaveBeenCalledTimes(1);
+    expect(nflGameModel.upsertNflGame).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sleeperGameId: '202530126',
+        week: 19,
+        year: 2026,
+        status: 'complete',
+      }),
+    );
+    expect(seasonWeekModel.createSeasonWeek).not.toHaveBeenCalled();
+  });
+
   it('leaves a week alone when Sleeper returns no games for it', async () => {
     vi.mocked(sleeperApi.getNflScores).mockResolvedValue({ scores: [] });
 

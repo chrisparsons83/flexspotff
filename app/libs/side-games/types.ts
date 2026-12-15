@@ -5,7 +5,8 @@ export type SideGame =
   | 'QB Streaming'
   | 'Spread Pool'
   | 'Locks Challenge'
-  | 'DFS Survivor';
+  | 'DFS Survivor'
+  | 'Parlay Challenge';
 
 export type SideGameAction = {
   game: SideGame;

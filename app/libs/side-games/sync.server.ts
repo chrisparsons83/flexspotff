@@ -1,6 +1,8 @@
 import { dfsSurvivorScorer } from './dfs-survivor.server';
 import { locksChallengeOpener } from './locks-opening.server';
 import { locksChallengeScorer } from './locks.server';
+import { parlayChallengeOpener } from './parlay-opening.server';
+import { parlayChallengeScorer } from './parlay.server';
 import { spreadPoolOpener } from './pool-opening.server';
 import { poolScorer } from './pool.server';
 import { qbStreamingScorer } from './qb-streaming.server';
@@ -26,6 +28,7 @@ const SCORING_GAMES: SideGameScorer[] = [
   poolScorer,
   qbStreamingScorer,
   dfsSurvivorScorer,
+  parlayChallengeScorer,
 ];
 
 /**
@@ -35,6 +38,7 @@ const SCORING_GAMES: SideGameScorer[] = [
 const OPENING_GAMES: SideGameOpener[] = [
   locksChallengeOpener,
   spreadPoolOpener,
+  parlayChallengeOpener,
 ];
 
 /**

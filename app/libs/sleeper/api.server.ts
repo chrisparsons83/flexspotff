@@ -23,6 +23,7 @@ import {
   type SleeperGraphqlNflGames,
 } from './schemas';
 import { graphQLClient } from '~/services/sleeperGraphql.server';
+import { fromSleeperWeek, toSleeperWeek } from '~/utils/nfl-weeks';
 
 /**
  * Typed wrappers around the Sleeper endpoints we use. Sync libraries and admin
@@ -116,8 +117,12 @@ export const getWeeklyStats = (
   positions: string[] = [],
 ) => {
   const query = positions.map(p => `position[]=${p}`).join('&');
+  // Postseason weeks (19 and up) are Sleeper's `post` weeks 1 to 4.
+  const sleeper = toSleeperWeek(week);
   return sleeperFetch(
-    `/v1/stats/nfl/regular/${year}/${week}${query ? `?${query}` : ''}`,
+    `/v1/stats/nfl/${sleeper.seasonType}/${year}/${sleeper.week}${
+      query ? `?${query}` : ''
+    }`,
     sleeperStatsJson,
   );
 };
@@ -145,10 +150,17 @@ export const getProjections = (year: number, week: number) =>
 /**
  * NFL scores only exist behind Sleeper's GraphQL endpoint, so this one doesn't
  * go through `sleeperFetch`.
+ *
+ * A postseason week (19 and up) is asked for as Sleeper's `post` week and its
+ * games come back numbered as ours. Sleeper also lists placeholder games for
+ * matchups not set yet ("TBD", "NFC Divisional (win)"). Their teams match no
+ * NFL team, so the schedule sync skips them; once a round is played Sleeper
+ * marks its leftover placeholder canceled, and that is dropped here.
  */
 export async function getNflScores(year: number, week: number) {
+  const sleeper = toSleeperWeek(week);
   const query = `query scores {
-          scores(sport: "nfl",season_type: "regular",season: "${year}",week: ${week}){
+          scores(sport: "nfl",season_type: "${sleeper.seasonType}",season: "${year}",week: ${sleeper.week}){
             date
             game_id
             metadata
@@ -160,6 +172,17 @@ export async function getNflScores(year: number, week: number) {
           }
         }`;
   countSleeperCall();
-  const result = await graphQLClient.request<SleeperGraphqlNflGames>(query);
-  return sleeperGraphqlNflGames.parse(result);
+  const result = sleeperGraphqlNflGames.parse(
+    await graphQLClient.request<SleeperGraphqlNflGames>(query),
+  );
+  if (sleeper.seasonType === 'regular') return result;
+
+  return {
+    scores: result.scores
+      .filter(game => game.status !== 'canceled')
+      .map(game => ({
+        ...game,
+        week: fromSleeperWeek('post', game.week),
+      })),
+  };
 }

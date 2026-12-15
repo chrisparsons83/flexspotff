@@ -41,7 +41,7 @@ export const spreadPoolOpener: SideGameOpener = {
     const nflGames = await getWeekNflGames(year, week);
     if (nflGames.length === 0) return { status: 'skipped' };
 
-    const odds = await fetchSpreadLinesResult(nflGames);
+    const odds = await fetchSpreadLinesResult(year, week, nflGames);
     if (!odds.ok) {
       // The marker lives on the week, so a due week needs a row even when the
       // odds call failed; it is also the partial week an admin can finish.

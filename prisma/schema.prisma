@@ -775,6 +775,133 @@ model LocksWeek {
   @@unique([year, weekNumber], name: "locksYearAndWeek")
 }
 
+enum ParlayLegResult {
+  PENDING
+  WON
+  LOST
+  PUSH
+  VOID
+}
+
+enum ParlayResult {
+  PENDING
+  WON
+  LOST
+  VOID
+}
+
+/// The DraftKings moneylines, spreads and totals for an NFL week, as the last
+/// Odds API call returned them. The Spread Pool and the Parlay Challenge both
+/// read from it, so a week's game lines cost one call between them.
+model NflWeekGameOdds {
+  id        String   @id @default(cuid())
+  year      Int
+  week      Int
+  fetchedAt DateTime
+  /// The /odds response: one event per game, with its bookmakers' markets.
+  events    Json
+
+  @@unique([year, week])
+}
+
+/// One NFL week of the Parlay Challenge. Playoff rounds continue the regular
+/// season's numbering: weeks 19 to 22 are Wild Card to the Super Bowl.
+model ParlayWeek {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  year           Int
+  weekNumber     Int
+  isOpen         Boolean   @default(false)
+  isWeekScored   Boolean   @default(false)
+  autoManaged    Boolean   @default(true)
+  openAlertedAt  DateTime?
+  linesFetchedAt DateTime?
+
+  lines   ParlayLine[]
+  parlays Parlay[]
+
+  @@unique([year, weekNumber], name: "parlayYearAndWeek")
+}
+
+/// A bet on offer for the week at one price. A line is never repriced once it
+/// exists: a price or point that moves arrives as a new line and the old one
+/// is withdrawn, so a saved parlay keeps the price it was built at.
+model ParlayLine {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  parlayWeek     ParlayWeek      @relation(fields: [parlayWeekId], references: [id], onDelete: Cascade)
+  parlayWeekId   String
+  nflGame        NFLGame         @relation(fields: [nflGameId], references: [id], onDelete: Cascade)
+  nflGameId      String
+  oddsApiEventId String
+  bookmaker      String
+  /// The Odds API market key: h2h, spreads, totals, player_pass_yds, ...
+  market         String
+  /// A team's full name, Over, Under or Yes.
+  selection      String
+  /// Props only, as the API spells it.
+  playerName     String?
+  player         Player?         @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  playerId       String?
+  /// The matched player's team's full name when the line was written, which
+  /// same-game pricing reads; null when the player was not matched.
+  playerTeam     String?
+  point          Float?
+  priceAmerican  Int
+  /// Lines in one group are one bet; a parlay holds at most one of them.
+  group          String
+  groupLabel     String
+  label          String
+  isWithdrawn    Boolean         @default(false)
+  result         ParlayLegResult @default(PENDING)
+  gradedAt       DateTime?
+
+  legs ParlayLeg[]
+
+  @@index([parlayWeekId, isWithdrawn])
+  @@index([nflGameId])
+}
+
+/// One of a member's three parlays for a week.
+model Parlay {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId       String
+  parlayWeek   ParlayWeek   @relation(fields: [parlayWeekId], references: [id], onDelete: Cascade)
+  parlayWeekId String
+  /// 1 to 3.
+  slot         Int
+  /// The legs' decimal odds multiplied, set on save and again on grading,
+  /// when a pushed leg drops out.
+  decimalOdds  Float
+  /// The earliest kickoff among the legs.
+  locksAt      DateTime
+  result       ParlayResult @default(PENDING)
+  gradedAt     DateTime?
+
+  legs ParlayLeg[]
+
+  @@unique([userId, parlayWeekId, slot], name: "userWeekSlot")
+  @@index([parlayWeekId, result])
+}
+
+model ParlayLeg {
+  id String @id @default(cuid())
+
+  parlay   Parlay     @relation(fields: [parlayId], references: [id], onDelete: Cascade)
+  parlayId String
+  line     ParlayLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  lineId   String
+
+  @@unique([parlayId, lineId])
+}
+
 model LocksGame {
   id String @id @default(cuid())
 
@@ -831,6 +958,7 @@ model NFLGame {
   locksGame             LocksGame?
   QBStreamingWeekOption QBStreamingWeekOption[]
   dfsSurvivorEntries    DFSSurvivorUserEntry[]
+  parlayLines           ParlayLine[]
 
   @@index([year, week])
 }
@@ -1078,6 +1206,7 @@ model Player {
   weekScores            PlayerWeekScore[]
   waiverAdds            WaiverTransaction[]     @relation("WaiverAdd")
   waiverDrops           WaiverTransaction[]     @relation("WaiverDrop")
+  parlayLines           ParlayLine[]
 }
 
 // Every player's DFS Survivor points and Sleeper projection for one NFL week,
@@ -1334,6 +1463,7 @@ model User {
   QBSelections         QBSelection[]
   poolWeeksMissed      PoolWeekMissed[]
   locksGamePick        LocksGamePick[]
+  parlays              Parlay[]
   sleeperUsers         SleeperUser[]
   dfsSurvivorUserYears DFSSurvivorUserYear[]
   dfsSurvivorUserWeeks DFSSurvivorUserWeek[]

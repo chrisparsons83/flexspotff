@@ -67,3 +67,11 @@ export async function upsertPlayer(player: PlayerCreate) {
     },
   });
 }
+
+/** The players on any of these NFL teams, for matching names to rows. */
+export async function getPlayersOnNflTeams(teamIds: string[]) {
+  return prisma.player.findMany({
+    where: { currentNFLTeamId: { in: teamIds } },
+    select: { id: true, fullName: true, currentNFLTeamId: true },
+  });
+}
