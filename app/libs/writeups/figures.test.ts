@@ -239,7 +239,7 @@ async function weekly(
   game: 'QB_STREAMING' | 'SPREAD_POOL' | 'LOCKS' | 'DFS_SURVIVOR',
   week: number,
 ) {
-  const loaded = await getWriteupFigures(game, YEAR, week);
+  const loaded = await getWriteupFigures({ game, year: YEAR, week });
   if (!loaded || loaded.figures.game === 'SURVIVOR') {
     throw new Error(`No figures for ${game}`);
   }
@@ -429,7 +429,11 @@ describe('writeup figures', () => {
     });
     await qbWeek(3, { ann: [12, 34] }, false);
 
-    const loaded = await getWriteupFigures('QB_STREAMING', YEAR, 3);
+    const loaded = await getWriteupFigures({
+      game: 'QB_STREAMING',
+      year: YEAR,
+      week: 3,
+    });
 
     expect(loaded?.figures.notReady).toBe('Week 3 has not been scored yet.');
     expect(JSON.stringify(loaded)).not.toContain('std12');
@@ -437,8 +441,12 @@ describe('writeup figures', () => {
   });
 
   it('has nothing for a week the game does not have', async () => {
-    expect(await getWriteupFigures('LOCKS', YEAR, 2)).toBeNull();
-    expect(await getWriteupFigures('SURVIVOR', YEAR, 2)).toBeNull();
+    expect(
+      await getWriteupFigures({ game: 'LOCKS', year: YEAR, week: 2 }),
+    ).toBeNull();
+    expect(
+      await getWriteupFigures({ game: 'SURVIVOR', year: YEAR, week: 2 }),
+    ).toBeNull();
   });
 
   describe('what is left to write up', () => {
@@ -511,6 +519,16 @@ describe('writeup figures', () => {
       });
       expect(await getWriteupProgress(YEAR)).toMatchObject({
         done: 2,
+        total: 3,
+      });
+
+      // One deleted in Discord needs posting again.
+      await prisma.writeup.updateMany({
+        where: { game: 'QB_STREAMING' },
+        data: { messagesGone: true },
+      });
+      expect(await getWriteupProgress(YEAR)).toMatchObject({
+        done: 1,
         total: 3,
       });
     });

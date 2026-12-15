@@ -3,6 +3,7 @@ import type {
   OverallRow,
   StandingsRow,
   SurvivorFigures,
+  Tone,
   WeeklyFigures,
   WriteupFigures,
 } from './figures';
@@ -37,6 +38,7 @@ import { getQBSelectionsByWeek } from '~/models/qbselection.server';
 import { getQBStreamingWeekByYearAndWeek } from '~/models/qbstreamingweek.server';
 import { getSurvivorPoolsByYear } from '~/models/survivor.server';
 import { getUsersByIds } from '~/models/user.server';
+import type { WriteupKey } from '~/models/writeup.server';
 import { getLocksWeekCutoff, isLocksWeekLocked } from '~/utils/locks';
 import { assignCompetitionRanks } from '~/utils/rank';
 
@@ -83,8 +85,16 @@ type WeekData = {
   breakdown: Breakdown;
 };
 
-const tone = (pick: { isWin: number; isLoss: number }) =>
-  pick.isWin === 1 ? 'positive' : pick.isLoss === 1 ? 'negative' : null;
+/** How a picked team did, in the game's own words. */
+function teamOutcome(
+  pick: { isScored: boolean | null; isWin: number; isLoss: number },
+  words: { win: string; loss: string; push: string },
+): { result: string; tone: Tone } {
+  if (!pick.isScored) return { result: 'Pending', tone: null };
+  if (pick.isWin === 1) return { result: words.win, tone: 'positive' };
+  if (pick.isLoss === 1) return { result: words.loss, tone: 'negative' };
+  return { result: words.push, tone: null };
+}
 
 async function qbStreamingWeek(
   year: number,
@@ -174,14 +184,7 @@ async function spreadPoolWeek(
       }`,
       amount: 0,
       bettors: 0,
-      result: !pick.isScored
-        ? 'Pending'
-        : pick.isWin === 1
-        ? 'Covered'
-        : pick.isLoss === 1
-        ? 'Lost'
-        : 'Pushed',
-      tone: tone(pick),
+      ...teamOutcome(pick, { win: 'Covered', loss: 'Lost', push: 'Pushed' }),
     };
     row.amount += pick.amountBet;
     row.bettors += 1;
@@ -232,14 +235,7 @@ async function locksWeek(
       key: pick.teamBetId,
       team: pick.teamBet.mascot,
       pickers: 0,
-      result: !pick.isScored
-        ? 'Pending'
-        : pick.isWin === 1
-        ? 'Won'
-        : pick.isLoss === 1
-        ? 'Lost'
-        : 'Tied',
-      tone: tone(pick),
+      ...teamOutcome(pick, { win: 'Won', loss: 'Lost', push: 'Tied' }),
     };
     row.pickers += 1;
     rows.set(pick.teamBetId, row);
@@ -484,11 +480,14 @@ async function survivorFigures(
  * A game week's figures with everyone's public picks, or null for a week the
  * game does not have: no week set up, or no Survivor pool running in it.
  */
-export async function getWriteupFigures(
-  game: WriteupGame,
-  year: number,
-  week: number,
-): Promise<{ figures: WriteupFigures; picks: WeekPicks | null } | null> {
+export async function getWriteupFigures({
+  game,
+  year,
+  week,
+}: WriteupKey): Promise<{
+  figures: WriteupFigures;
+  picks: WeekPicks | null;
+} | null> {
   if (game !== 'SURVIVOR') return weeklyFigures(game, year, week);
   const figures = await survivorFigures(year, week);
   return figures && { figures, picks: null };

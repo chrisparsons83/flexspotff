@@ -1,7 +1,7 @@
 import type { WriteupMessage } from './compose.server';
 import { composeWriteup } from './compose.server';
 import { getWriteupFigures } from './figures.server';
-import { WRITEUP_GAMES } from './games';
+import { NOT_SENT, WRITEUP_GAMES } from './games';
 import { mayHaveEmoji, mentionedIds } from './text';
 import {
   deleteChannelMessage,
@@ -19,6 +19,7 @@ import {
   releaseWriteup,
   updateWriteup,
   writeupNamedMembers,
+  writeupStage,
 } from '~/models/writeup.server';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
 
@@ -36,7 +37,6 @@ const refused = (message: string): WriteupResult => ({
   message,
 });
 
-const POSTING_OFF = 'Discord posting is off, so nothing was sent.';
 const GONE =
   'The messages were deleted in Discord. Your text is saved, and you can post it again.';
 
@@ -158,10 +158,11 @@ export async function saveWriteup(
   draft: WriteupDraft,
 ): Promise<WriteupResult> {
   return withWriteup(key, async writeup => {
-    if (writeup.state === 'SKIPPED') {
+    const stage = writeupStage(writeup);
+    if (stage === 'skipped') {
       return refused('This writeup is skipped. Unskip it first.');
     }
-    if (writeup.state !== 'POSTED' || writeup.messagesGone) {
+    if (stage !== 'posted') {
       await updateWriteup(writeup.id, draft);
       return ok('Writeup saved.');
     }
@@ -172,7 +173,7 @@ export async function saveWriteup(
       );
     }
     if (!draft.text.trim()) return refused('A posted writeup needs some text.');
-    const week = await getWriteupFigures(key.game, key.year, key.week);
+    const week = await getWriteupFigures(key);
     if (!week) return refused('This game has no such week any more.');
 
     try {
@@ -214,26 +215,22 @@ export async function postWriteup(
 ): Promise<WriteupResult> {
   return withWriteup(key, async claimed => {
     let writeup = claimed;
-    if (writeup.state === 'SKIPPED') {
+    const stage = writeupStage(writeup);
+    if (stage === 'skipped') {
       return refused('This writeup is skipped. Unskip it first.');
     }
-    if (writeup.state === 'POSTED' && !writeup.messagesGone) {
+    if (stage === 'posted') {
       return refused('This writeup has already been posted.');
     }
 
     // Saved before anything can refuse it, so the text is never lost.
     await updateWriteup(writeup.id, draft);
 
-    if (!isDiscordPostingOn()) return refused(POSTING_OFF);
+    if (!isDiscordPostingOn()) return refused(NOT_SENT.postingOff);
     if (!draft.text.trim()) return refused('Write something to post first.');
-    const { label, channelSetting } = WRITEUP_GAMES[key.game];
-    const setChannel = await getSetting(channelSetting);
-    if (!setChannel) {
-      return refused(
-        `No channel is set for ${label}. Set it on the Settings page.`,
-      );
-    }
-    const week = await getWriteupFigures(key.game, key.year, key.week);
+    const setChannel = await getSetting(WRITEUP_GAMES[key.game].channelSetting);
+    if (!setChannel) return refused(NOT_SENT.noChannel(key.game));
+    const week = await getWriteupFigures(key);
     if (!week) return refused('This game has no such week.');
     if (week.figures.notReady) return refused(week.figures.notReady);
 
@@ -246,7 +243,7 @@ export async function postWriteup(
       });
       if (problems.length > 0) return refused(problems.join(' '));
 
-      if (writeup.messagesGone) {
+      if (stage === 'gone') {
         // Only some of them may have been deleted, so clear away the rest.
         for (const messageId of writeup.messageIds) {
           await deleteChannelMessage({
@@ -300,11 +297,11 @@ export async function sendTestWriteup(
   key: WriteupKey,
   draft: WriteupDraft,
 ): Promise<WriteupResult> {
-  if (!isDiscordPostingOn()) return refused(POSTING_OFF);
+  if (!isDiscordPostingOn()) return refused(NOT_SENT.postingOff);
   const channelId = await getSetting('adminAlertsChannelId');
-  if (!channelId) return refused('No admin alerts channel is set.');
+  if (!channelId) return refused(NOT_SENT.noAlertsChannel);
   const [week, writeup] = await Promise.all([
-    getWriteupFigures(key.game, key.year, key.week),
+    getWriteupFigures(key),
     getWriteup(key),
   ]);
   if (!week) return refused('This game has no such week.');
@@ -332,16 +329,24 @@ export async function sendTestWriteup(
   }
 }
 
-/** Marks a week as not getting a writeup, or takes that back. */
+/**
+ * Marks a week as not getting a writeup, or takes that back. Skipping saves what
+ * is in the editor, so it is still there if the week is unskipped.
+ */
 export async function setWriteupSkipped(
   key: WriteupKey,
   skipped: boolean,
+  draft?: WriteupDraft,
 ): Promise<WriteupResult> {
   return withWriteup(key, async writeup => {
-    if (writeup.state === 'POSTED' || writeup.messageIds.length > 0) {
+    const stage = writeupStage(writeup);
+    if (stage === 'posted' || stage === 'partlyPosted') {
       return refused('This writeup has been posted, so it cannot be skipped.');
     }
-    await updateWriteup(writeup.id, { state: skipped ? 'SKIPPED' : 'DRAFT' });
+    await updateWriteup(writeup.id, {
+      ...draft,
+      state: skipped ? 'SKIPPED' : 'DRAFT',
+    });
     return ok(skipped ? 'Writeup skipped.' : 'Writeup no longer skipped.');
   });
 }

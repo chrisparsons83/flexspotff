@@ -352,6 +352,16 @@ describe('writeup posting', () => {
       expect((await getWriteup(KEY))?.messageIds).toEqual(['message-3']);
     });
 
+    it('can be skipped instead once it is gone', async () => {
+      vi.mocked(botUtils.isMessageInDiscord).mockResolvedValue(false);
+      await getWriteupCheckedInDiscord(KEY);
+
+      expect((await setWriteupSkipped(KEY, true)).status).toBe('success');
+      await setWriteupSkipped(KEY, false);
+      expect((await post('Again')).status).toBe('success');
+      expect((await getWriteup(KEY))?.messageIds).toEqual(['message-3']);
+    });
+
     it('leaves it as it was when Discord cannot say', async () => {
       vi.mocked(botUtils.isMessageInDiscord).mockRejectedValue(
         new Error('Discord is down'),
@@ -429,11 +439,15 @@ describe('writeup posting', () => {
   });
 
   it('skips and unskips a week', async () => {
-    await setWriteupSkipped(KEY, true);
+    await setWriteupSkipped(KEY, true, draft('Not saved yet'));
     expect((await getWriteup(KEY))?.state).toBe('SKIPPED');
     expect((await post('Hi')).status).toBe('error');
 
     await setWriteupSkipped(KEY, false);
+    expect(await getWriteup(KEY)).toMatchObject({
+      state: 'DRAFT',
+      text: 'Not saved yet',
+    });
     expect((await post('Hi')).status).toBe('success');
     expect((await setWriteupSkipped(KEY, true)).status).toBe('error');
   });

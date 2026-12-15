@@ -106,16 +106,42 @@ export const writeupNamedMembers = (
     ? namedSchema.parse(writeup.placeholders ?? {})
     : {};
 
+/**
+ * How far a writeup has got. "Partly posted" is a post that failed partway, and
+ * "gone" is one whose messages have been deleted in Discord.
+ */
+export type WriteupStage =
+  | 'draft'
+  | 'partlyPosted'
+  | 'posted'
+  | 'gone'
+  | 'skipped';
+
+export function writeupStage(
+  writeup: Pick<Writeup, 'state' | 'messageIds' | 'messagesGone'> | null,
+): WriteupStage {
+  if (!writeup) return 'draft';
+  if (writeup.state === 'SKIPPED') return 'skipped';
+  if (writeup.messagesGone) return 'gone';
+  if (writeup.state === 'POSTED') return 'posted';
+  return writeup.messageIds.length > 0 ? 'partlyPosted' : 'draft';
+}
+
 export type WriteupStatus = 'notStarted' | 'draft' | 'posted' | 'skipped';
 
-/** A writeup's state as the Writeups page lists it. */
+/**
+ * A writeup's state as the Writeups page lists it. One deleted in Discord is
+ * back to a draft, since nobody can read it until it is posted again.
+ */
 export function writeupStatus(
-  writeup: Pick<Writeup, 'state' | 'text' | 'messageIds'> | null | undefined,
+  writeup:
+    | Pick<Writeup, 'state' | 'text' | 'messageIds' | 'messagesGone'>
+    | null
+    | undefined,
 ): WriteupStatus {
-  if (writeup?.state === 'POSTED') return 'posted';
-  if (writeup?.state === 'SKIPPED') return 'skipped';
+  if (!writeup) return 'notStarted';
+  const stage = writeupStage(writeup);
+  if (stage === 'posted' || stage === 'skipped') return stage;
   // One that was skipped and unskipped has a row with nothing in it.
-  return writeup && (writeup.text.trim() || writeup.messageIds.length > 0)
-    ? 'draft'
-    : 'notStarted';
+  return stage === 'draft' && !writeup.text.trim() ? 'notStarted' : 'draft';
 }

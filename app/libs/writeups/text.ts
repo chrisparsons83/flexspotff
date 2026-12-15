@@ -78,6 +78,34 @@ export function pingableIds(text: string, named: NamedMembers) {
   return new Set([...mentionedIds(text), ...fromPlaceholders]);
 }
 
+/** Tells an admin about to post a writeup who that will ping. */
+export function pingSummary(
+  text: string,
+  named: NamedMembers,
+  {
+    names,
+    alreadyPinged,
+    isPartlyPosted,
+  }: {
+    /** Members' names by Discord ID. */
+    names: Map<string, string>;
+    /** Who the messages already sent have pinged, by Discord ID. */
+    alreadyPinged: string[];
+    isPartlyPosted: boolean;
+  },
+) {
+  const pinged = [...pingableIds(text, named)]
+    .filter(id => !alreadyPinged.includes(id))
+    .map(id => names.get(id) ?? 'an unknown member');
+  if (pinged.length === 0) return 'It pings nobody.';
+  // The messages already sent are only edited, and an edit never pings.
+  return isPartlyPosted
+    ? `It pings ${joinNames(
+        pinged,
+      )}, but only if mentioned in the part still to be sent.`
+    : `It pings ${joinNames(pinged)}.`;
+}
+
 /** Whether the text has anything that could be a custom emoji. */
 export const mayHaveEmoji = (text: string) => /:\w+:/.test(text);
 

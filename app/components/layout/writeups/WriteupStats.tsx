@@ -11,12 +11,12 @@ import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import type {
-  BetResult,
   Breakdown,
   OverallRow,
   StandingsRow,
   SurvivorFigures,
   SurvivorPoolFigures,
+  Tone,
   WeeklyFigures,
   WriteupFigures,
 } from '~/libs/writeups/figures';
@@ -78,7 +78,7 @@ function Movement({ row, week }: { row: OverallRow; week: number }) {
   );
 }
 
-const result = (text: string, tone: BetResult) => (
+const tonedText = (text: string, tone: Tone) => (
   <span
     className={cn(
       tone === 'positive' && 'text-positive',
@@ -129,7 +129,7 @@ function BreakdownTable({ breakdown }: { breakdown: Breakdown }) {
               <td>{row.team}</td>
               <td className='text-right'>{row.amount}</td>
               <td className='text-right'>{row.bettors}</td>
-              <td>{result(row.result, row.tone)}</td>
+              <td>{tonedText(row.result, row.tone)}</td>
             </tr>
           ))}
         </Table>
@@ -143,7 +143,7 @@ function BreakdownTable({ breakdown }: { breakdown: Breakdown }) {
             <tr key={row.key}>
               <td>{row.team}</td>
               <td className='text-right'>{row.pickers}</td>
-              <td>{result(row.result, row.tone)}</td>
+              <td>{tonedText(row.result, row.tone)}</td>
             </tr>
           ))}
         </Table>

@@ -79,6 +79,7 @@ describe('admin writeups routes', () => {
       figures,
       picks: { game: 'LOCKS', picks: [] },
     });
+    vi.mocked(writeupModel.writeupStage).mockReturnValue('draft');
     vi.mocked(writeupModel.writeupNamedMembers).mockReturnValue({});
     vi.mocked(postModule.getWriteupCheckedInDiscord).mockResolvedValue(null);
     vi.mocked(userModel.getUsers).mockResolvedValue([]);
@@ -194,9 +195,8 @@ describe('the writeup editor', () => {
             }}
             members={[]}
             embeds={{ withBreakdown: [], without: [] }}
-            isPosted={false}
-            messagesGone={false}
-            isPartlyPosted={false}
+            stage='draft'
+            alreadyPinged={[]}
             postBlocked={null}
             testBlocked={null}
             {...overrides}

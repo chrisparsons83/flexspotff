@@ -25,12 +25,12 @@ import { Section } from '~/components/ui/section';
 import type { Placeholder, PlaceholderState } from '~/libs/writeups/text';
 import {
   fillPlaceholders,
-  joinNames,
-  pingableIds,
+  pingSummary,
   PLACEHOLDER_LABELS,
   placeholderUse,
   PLACEHOLDERS,
 } from '~/libs/writeups/text';
+import type { WriteupStage } from '~/models/writeup.server';
 
 export type EmbedPreview = { title: string; description: string };
 
@@ -43,12 +43,9 @@ type Props = {
   placeholders: Record<Placeholder, PlaceholderState | null>;
   members: (SelectableMember & { discordId: string })[];
   embeds: { withBreakdown: EmbedPreview[]; without: EmbedPreview[] };
-  /** In Discord now, so saving updates it there. */
-  isPosted: boolean;
-  /** It was posted, but the messages have been deleted in Discord. */
-  messagesGone: boolean;
-  /** Some of it was sent before a post failed. */
-  isPartlyPosted: boolean;
+  stage: WriteupStage;
+  /** Who the messages sent before a post failed have pinged, by Discord ID. */
+  alreadyPinged: string[];
   /** Why it can't be posted yet, or null when it can. */
   postBlocked: string | null;
   testBlocked: string | null;
@@ -62,12 +59,13 @@ export default function WriteupEditor({
   placeholders,
   members,
   embeds,
-  isPosted,
-  messagesGone,
-  isPartlyPosted,
+  stage,
+  alreadyPinged,
   postBlocked,
   testBlocked,
 }: Props) {
+  // In Discord now, so saving updates it there.
+  const isPosted = stage === 'posted';
   const submit = useSubmit();
   const busy = useNavigation().state !== 'idle';
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -86,9 +84,6 @@ export default function WriteupEditor({
       names.set(member.discordId, member.name);
     }
   }
-  const pinged = [...pingableIds(text, named)].map(
-    id => names.get(id) ?? 'an unknown member',
-  );
 
   /** Types some text in where the cursor is, and carries on from after it. */
   const insert = (added: string) => {
@@ -187,9 +182,9 @@ export default function WriteupEditor({
                     !text.trim()
                   }
                 >
-                  {messagesGone
+                  {stage === 'gone'
                     ? 'Post Again'
-                    : isPartlyPosted
+                    : stage === 'partlyPosted'
                     ? 'Post the Rest'
                     : 'Post'}
                 </Button>
@@ -198,9 +193,11 @@ export default function WriteupEditor({
                 <DialogHeader>
                   <DialogTitle>Post This Writeup?</DialogTitle>
                   <DialogDescription>
-                    {pinged.length > 0
-                      ? `It pings ${joinNames(pinged)}.`
-                      : 'It pings nobody.'}
+                    {pingSummary(text, named, {
+                      names,
+                      alreadyPinged,
+                      isPartlyPosted: stage === 'partlyPosted',
+                    })}
                   </DialogDescription>
                 </DialogHeader>
                 {unused.length > 0 && (
@@ -243,7 +240,7 @@ export default function WriteupEditor({
           >
             Send Test
           </Button>
-          {!isPosted && !isPartlyPosted && !messagesGone && (
+          {(stage === 'draft' || stage === 'gone') && (
             <Button
               variant='ghost'
               disabled={busy}

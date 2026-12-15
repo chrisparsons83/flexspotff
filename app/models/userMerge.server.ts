@@ -235,12 +235,10 @@ const MERGE_TABLES = [
 
 export type MergeTableName = (typeof MERGE_TABLES)[number]['table'];
 
-const columnFor = (table: MergeTableName) =>
-  table === 'episode'
-    ? 'authorId'
-    : table === 'writeup'
-    ? 'postedById'
-    : 'userId';
+const columnFor = (table: MergeTableName) => {
+  const config = MERGE_TABLES.find(row => row.table === table);
+  return config && 'column' in config ? config.column : 'userId';
+};
 
 const pkFor = (table: MergeTableName) =>
   table === 'sleeperUser'

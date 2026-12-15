@@ -3,6 +3,7 @@ import {
   fillPlaceholders,
   mentionedIds,
   pingableIds,
+  pingSummary,
   placeholderUse,
   usesPlaceholder,
 } from './text';
@@ -37,6 +38,26 @@ describe('placeholders', () => {
 });
 
 describe('pings', () => {
+  it('tells the admin who a post will ping', () => {
+    const names = new Map([ANN, BOB].map(row => [row.discordId, row.name]));
+    const text = `{winner} beat <@${BOB.discordId}>`;
+    const summary = (alreadyPinged: string[], isPartlyPosted: boolean) =>
+      pingSummary(
+        text,
+        { winner: [ANN] },
+        { names, alreadyPinged, isPartlyPosted },
+      );
+
+    expect(summary([], false)).toBe('It pings Bob and Ann.');
+    // A retry never pings the same member again.
+    expect(summary([ANN.discordId], true)).toBe(
+      'It pings Bob, but only if mentioned in the part still to be sent.',
+    );
+    expect(summary([ANN.discordId, BOB.discordId], true)).toBe(
+      'It pings nobody.',
+    );
+  });
+
   it('covers members in the text and behind placeholders, each once', () => {
     const text = `<@${ANN.discordId}> beat <@${ANN.discordId}> and {winner}`;
 

@@ -18,7 +18,11 @@ import { buildWriteupEmbeds } from '~/libs/writeups/embeds.server';
 import type { WriteupFigures } from '~/libs/writeups/figures';
 import { resolvePlaceholder } from '~/libs/writeups/figures';
 import { getWriteupFigures } from '~/libs/writeups/figures.server';
-import { WRITEUP_GAMES, writeupGameFromSlug } from '~/libs/writeups/games';
+import {
+  NOT_SENT,
+  WRITEUP_GAMES,
+  writeupGameFromSlug,
+} from '~/libs/writeups/games';
 import type { WriteupResult } from '~/libs/writeups/post.server';
 import {
   getWriteupCheckedInDiscord,
@@ -32,7 +36,7 @@ import { isDiscordId } from '~/libs/writeups/text';
 import { getCurrentSeason } from '~/models/season.server';
 import { getSettingValues } from '~/models/siteSetting.server';
 import { getUsers } from '~/models/user.server';
-import { writeupNamedMembers } from '~/models/writeup.server';
+import { writeupNamedMembers, writeupStage } from '~/models/writeup.server';
 import { authenticator, requireAdmin } from '~/services/auth.server';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
 import type { RouteHandle } from '~/utils/route-handle';
@@ -51,7 +55,7 @@ async function findWeek(params: LoaderFunctionArgs['params']) {
   const season = await getCurrentSeason();
   const loaded =
     game && season && Number.isInteger(week)
-      ? await getWriteupFigures(game, season.year, week)
+      ? await getWriteupFigures({ game, year: season.year, week })
       : null;
   if (!game || !season || !loaded) {
     throw new Response('There is no such week to write up.', { status: 404 });
@@ -85,7 +89,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       case 'test':
         return sendTestWriteup(key, draft);
       case 'skip':
-        return setWriteupSkipped(key, true);
+        return setWriteupSkipped(key, true, draft);
       case 'unskip':
         return setWriteupSkipped(key, false);
     }
@@ -122,9 +126,8 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     const already = named[name];
     return already ? { members: already } : resolvePlaceholder(figures, name);
   };
-  const postingOff = isDiscordPostingOn()
-    ? null
-    : 'Discord posting is off here, so nothing can be sent.';
+  const postingOff = isDiscordPostingOn() ? null : NOT_SENT.postingOff;
+  const stage = writeupStage(writeup);
 
   return typedjson({
     key,
@@ -134,11 +137,9 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
     writeup: {
       text: writeup?.text ?? '',
       includeBreakdown: writeup?.includeBreakdown ?? true,
-      isSkipped: writeup?.state === 'SKIPPED',
-      isPosted: writeup?.state === 'POSTED' && !writeup.messagesGone,
-      messagesGone: writeup?.messagesGone ?? false,
-      isPartlyPosted:
-        writeup?.state === 'DRAFT' && writeup.messageIds.length > 0,
+      stage,
+      alreadyPinged:
+        stage === 'partlyPosted' ? writeup?.pingedDiscordIds ?? [] : [],
       postedAt: writeup?.state === 'POSTED' ? writeup.postedAt : null,
       postedBy: writeup?.postedBy?.discordName ?? null,
     },
@@ -160,12 +161,10 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       postingOff ??
       (settings[channelSetting]
         ? figures.notReady
-        : `No channel is set for ${label}, so it can be drafted but not posted. Set one on the Settings page.`),
+        : NOT_SENT.noChannel(key.game)),
     testBlocked:
       postingOff ??
-      (settings.adminAlertsChannelId
-        ? null
-        : 'No admin alerts channel is set, so a test cannot be sent.'),
+      (settings.adminAlertsChannelId ? null : NOT_SENT.noAlertsChannel),
   });
 };
 
@@ -205,14 +204,14 @@ export default function AdminWriteup() {
           className='mb-6'
         />
       )}
-      {writeup.messagesGone && (
+      {writeup.stage === 'gone' && (
         <Alert
           message='The messages were deleted in Discord. You can post it again.'
           status='warning'
           className='mb-6'
         />
       )}
-      {writeup.isPartlyPosted && !writeup.messagesGone && (
+      {writeup.stage === 'partlyPosted' && (
         <Alert
           message='Only some of this writeup was posted before Discord stopped accepting it.'
           status='warning'
@@ -221,7 +220,7 @@ export default function AdminWriteup() {
       )}
       <div className='grid gap-x-8 gap-y-16 lg:grid-cols-2'>
         <div className='min-w-0'>
-          {writeup.isSkipped ? (
+          {writeup.stage === 'skipped' ? (
             <Form method='POST' className='grid justify-items-start gap-4'>
               <p>This week is skipped, so it gets no writeup.</p>
               <Button
@@ -242,9 +241,8 @@ export default function AdminWriteup() {
               placeholders={placeholders}
               members={members}
               embeds={embeds}
-              isPosted={writeup.isPosted}
-              messagesGone={writeup.messagesGone}
-              isPartlyPosted={writeup.isPartlyPosted}
+              stage={writeup.stage}
+              alreadyPinged={writeup.alreadyPinged}
               postBlocked={postBlocked}
               testBlocked={testBlocked}
             />

@@ -1,5 +1,5 @@
 import type { WriteupGame } from './games';
-import type { Placeholder, WriteupMember } from './text';
+import type { Placeholder, PlaceholderState, WriteupMember } from './text';
 import type { WeekSummary } from '~/libs/survivor/views';
 
 /**
@@ -21,7 +21,8 @@ export type OverallRow = StandingsRow & {
   previousRank: number | null;
 };
 
-export type BetResult = 'positive' | 'negative' | null;
+/** The colour a result is shown in. */
+export type Tone = 'positive' | 'negative' | null;
 
 /** What everyone picked that week, and how it did. */
 export type Breakdown =
@@ -41,7 +42,7 @@ export type Breakdown =
         amount: number;
         bettors: number;
         result: string;
-        tone: BetResult;
+        tone: Tone;
       }[];
     }
   | {
@@ -51,7 +52,7 @@ export type Breakdown =
         team: string;
         pickers: number;
         result: string;
-        tone: BetResult;
+        tone: Tone;
       }[];
     }
   | {
@@ -118,7 +119,7 @@ const firstPlace = (rows: StandingsRow[]) =>
 export function resolvePlaceholder(
   figures: WriteupFigures,
   placeholder: Placeholder,
-): { members: WriteupMember[] } | { reason: string } {
+): PlaceholderState {
   const nobody = `{${placeholder}} has nobody to name`;
 
   if (figures.game === 'SURVIVOR') {

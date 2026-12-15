@@ -51,6 +51,14 @@ export const WRITEUP_GAMES: Record<WriteupGame, GameDetails> = {
   },
 };
 
+/** Why a writeup can't be sent, as the page and a refused post both say it. */
+export const NOT_SENT = {
+  postingOff: 'Discord posting is off here, so nothing can be sent.',
+  noChannel: (game: WriteupGame) =>
+    `No channel is set for ${WRITEUP_GAMES[game].label}, so it can be drafted but not posted. Set one on the Settings page.`,
+  noAlertsChannel: 'No admin alerts channel is set, so a test cannot be sent.',
+};
+
 export const WRITEUP_GAME_KEYS = Object.keys(WRITEUP_GAMES) as WriteupGame[];
 
 export const writeupGameFromSlug = (slug: string | undefined) =>
