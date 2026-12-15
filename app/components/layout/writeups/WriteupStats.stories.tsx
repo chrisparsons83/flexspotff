@@ -92,6 +92,25 @@ const qbPicks: WeekPicks = {
   ],
 };
 
+const spreadBet = (id: string, mascot: string, resultWonLoss: number) => ({
+  id,
+  userId: 'user-long',
+  amountBet: 100,
+  teamBetId: id,
+  teamBet: { mascot },
+  poolGame: { homeSpread: -3.5, game: { homeTeamId: id } },
+  resultWonLoss,
+  isScored: true,
+});
+
+const spreadPicks = {
+  game: 'SPREAD_POOL',
+  picks: [
+    spreadBet('bet-1', 'Buccaneers', 90.91),
+    spreadBet('bet-2', 'Commanders', -100),
+  ],
+} as unknown as WeekPicks;
+
 const meta: Meta<typeof WriteupStats> = {
   title: 'Writeups/WriteupStats',
   component: WriteupStats,
@@ -118,6 +137,14 @@ export const QbStreamingWeek: Story = {
   args: {
     figures: weekly('QB_STREAMING', { kind: 'quarterbacks', lists: [] }),
     picks: qbPicks,
+  },
+};
+
+export const SpreadPoolWeek: Story = {
+  name: 'Spread Pool week, with a long name',
+  args: {
+    figures: weekly('SPREAD_POOL', { kind: 'bets', rows: [] }),
+    picks: spreadPicks,
   },
 };
 

@@ -119,6 +119,11 @@ describe('LeaderboardTable', () => {
     );
 
     expect(container.querySelector('.truncate')).toBeNull();
+    const nameCell = screen.getByText('greg_irl').closest('td')!;
+    expect(nameCell.hasAttribute('class')).toBe(false);
+    expect(nameCell.firstElementChild!.getAttribute('class')).toBe(
+      'flex items-center gap-2',
+    );
   });
 
   it('shows the empty message rather than an empty table', () => {

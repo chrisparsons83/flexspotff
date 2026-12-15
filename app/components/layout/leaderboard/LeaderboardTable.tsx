@@ -102,10 +102,19 @@ export default function LeaderboardTable({
               >
                 {entry.rank}
               </td>
-              <td className={cn(truncateNames && 'w-full max-w-0')}>
-                <div className='flex min-w-0 items-center gap-2'>
+              <td className={truncateNames ? 'w-full max-w-0' : undefined}>
+                <div
+                  className={cn(
+                    'flex items-center gap-2',
+                    truncateNames && 'min-w-0',
+                  )}
+                >
                   {truncateNames ? (
-                    <div className='min-w-0 truncate'>{entry.name}</div>
+                    // A linked name is cut on the link itself, with room
+                    // around it here, so this clip leaves its focus ring whole.
+                    <div className='-m-1 min-w-0 truncate p-1 [&_a]:block [&_a]:truncate'>
+                      {entry.name}
+                    </div>
                   ) : (
                     entry.name
                   )}
@@ -116,7 +125,8 @@ export default function LeaderboardTable({
                       aria-expanded={isExpanded}
                       aria-label={isExpanded ? 'Hide details' : 'Show details'}
                       className={cn(
-                        'inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground hover:bg-secondary hover:text-foreground',
+                        'inline-flex size-8 items-center justify-center text-muted-foreground hover:bg-secondary hover:text-foreground',
+                        truncateNames && 'shrink-0',
                         FOCUS_RING,
                       )}
                     >
