@@ -38,6 +38,9 @@ export async function syncLeague(
     getDraft(league.sleeperDraftId),
   ]);
 
+  const adminSleeperId =
+    (await getSetting('sleeperAdminId')) ?? SLEEPER_ADMIN_ID;
+
   const sleeperTeams = rosters.map(team => ({
     ...team,
     owner_id: team.owner_id
@@ -45,7 +48,7 @@ export async function syncLeague(
       : team.league_id === '335507311525122048'
       ? // Ice did something stupid with his team in Champs this year so this fixes that
         '76491376673832960'
-      : SLEEPER_ADMIN_ID,
+      : adminSleeperId,
   }));
 
   // Get existing teams for this league
@@ -76,7 +79,6 @@ export async function syncLeague(
   }
 
   // Sync teams
-  const adminSleeperId = await getSetting('sleeperAdminId');
   const teamPromises = [];
   for (const sleeperTeam of sleeperTeams) {
     // Skip admin teams

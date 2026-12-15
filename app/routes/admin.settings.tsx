@@ -11,17 +11,20 @@ import { Field } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
-import type { SiteSettingKey } from '~/models/siteSetting.server';
+import type {
+  SiteSettingDefinition,
+  SiteSettingKey,
+} from '~/models/siteSetting.server';
 import {
   getSettings,
   isSiteSettingKey,
+  LEAGUE_SETTING_KEYS,
   setSetting,
   settingValueError,
-  SITE_SETTING_KEYS,
+  sharedSettingKeys,
   SITE_SETTINGS,
 } from '~/models/siteSetting.server';
 import { authenticator, requireAdmin } from '~/services/auth.server';
-import { Leagues } from '~/utils/constants';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
 import type { RouteHandle } from '~/utils/route-handle';
 import { timeAgo } from '~/utils/scheduler-health';
@@ -95,7 +98,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           });
         }
       } catch (error) {
-        console.error('Admin alert test failed:', error);
+        console.error('Test message failed:', error);
         return typedjson<ActionData>({
           key,
           message:
@@ -139,30 +142,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         : null,
     };
   };
-  const inGroup = (group: (typeof SITE_SETTINGS)[SiteSettingKey]['group']) =>
-    SITE_SETTING_KEYS.filter(key => SITE_SETTINGS[key].group === group).map(
-      toField,
-    );
 
   return typedjson({
     discordPostingOn: isDiscordPostingOn(),
-    channels: inGroup('channels'),
-    leagues: Object.values(Leagues).map(league => ({
+    channels: sharedSettingKeys('channels').map(toField),
+    leagues: LEAGUE_SETTING_KEYS.map(({ league, keys }) => ({
       league,
-      settings: [
-        toField(`${league}WaiverChannelId`),
-        toField(`${league}RoleId`),
-      ],
+      settings: keys.map(toField),
     })),
-    sleeper: inGroup('sleeper'),
+    sleeper: sharedSettingKeys('sleeper').map(toField),
   });
 };
 
-type SettingField = {
+type SettingField = SiteSettingDefinition & {
   key: SiteSettingKey;
-  label: string;
-  description?: string;
-  kind: 'channel' | 'role' | 'sleeperUser';
   value: string;
   updated: string | null;
 };

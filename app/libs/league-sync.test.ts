@@ -199,7 +199,7 @@ describe('syncLeague', () => {
     expect(teamModel.createTeam).not.toHaveBeenCalled();
   });
 
-  it("syncs every team when the admin's Sleeper account is not set", async () => {
+  it("syncs every claimed team when the admin's Sleeper account is not set", async () => {
     vi.mocked(userModel.getUsersIncludingMerged).mockResolvedValue([]);
     vi.mocked(settingModel.getSetting).mockResolvedValueOnce(null);
 
@@ -207,6 +207,30 @@ describe('syncLeague', () => {
 
     expect(teamModel.createTeam).toHaveBeenCalledTimes(1);
   });
+
+  // Sleeper gives unclaimed teams no owner, and the sync files them under the
+  // placeholder account: the two have to agree or it creates teams for them.
+  it.each([null, '42'])(
+    "skips teams with no owner when the admin's Sleeper account is %s",
+    async adminSleeperId => {
+      vi.mocked(userModel.getUsersIncludingMerged).mockResolvedValue([]);
+      vi.mocked(settingModel.getSetting).mockResolvedValueOnce(adminSleeperId);
+      const fetchOwned = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+        const response = await fetchOwned(url);
+        if (!url.toString().includes('/rosters')) return response;
+        const [roster] = await response.json();
+        return {
+          ok: true,
+          json: async () => [{ ...roster, owner_id: null }],
+        } as Response;
+      }) as unknown as typeof fetch;
+
+      await syncLeague(league);
+
+      expect(teamModel.createTeam).not.toHaveBeenCalled();
+    },
+  );
 
   it('stores the draft date Sleeper reports, without touching other columns', async () => {
     vi.mocked(userModel.getUsersIncludingMerged).mockResolvedValue([]);

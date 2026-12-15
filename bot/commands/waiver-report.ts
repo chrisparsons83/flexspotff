@@ -12,6 +12,7 @@ import { getCurrentSeason } from '~/models/season.server';
 import {
   FIRST_YEAR,
   Leagues,
+  leagueLabel,
   SERVER_DISCORD_ADMIN_ROLE_ID,
 } from '~/utils/constants';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
@@ -54,7 +55,7 @@ export const data = new SlashCommandBuilder()
       .addChoices([
         { name: 'All', value: ALL_LEAGUES },
         ...Object.values(Leagues).map(league => ({
-          name: league.charAt(0).toUpperCase() + league.slice(1),
+          name: leagueLabel(league),
           value: league,
         })),
       ]),

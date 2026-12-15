@@ -5,8 +5,9 @@
  * as a production build, so copying production's .env to a dev machine is not
  * enough to start posting from it.
  *
- * bot/utils.ts enforces this on every call. Callers check it themselves only
- * where they would otherwise report or record something as posted.
+ * bot/utils.ts enforces this for the messages and roles sent through it. Check
+ * it yourself where you post any other way, as /omni-make-pick does, or where
+ * you would otherwise report or record something as posted.
  */
 export const isDiscordPostingOn = () =>
   process.env.NODE_ENV === 'production' && process.env.DISCORD_POSTING === 'on';

@@ -1,47 +1,55 @@
 import { prisma } from '~/db.server';
-import { Leagues } from '~/utils/constants';
+import { Leagues, leagueLabel } from '~/utils/constants';
 
 export type { SiteSetting } from '@prisma/client';
 
-type SiteSettingDefinition = {
+export type SiteSettingDefinition = {
   label: string;
   description?: string;
   kind: 'channel' | 'role' | 'sleeperUser';
-  /** The section of the settings page it is edited in. */
-  group: 'channels' | 'leagues' | 'sleeper';
 };
 
-/** What each league has its own copy of, as `admiralRoleId` and so on. */
-type LeagueSettingName = 'WaiverChannelId' | 'RoleId';
+/**
+ * What each league has its own copy of, as `admiralRoleId` and so on, in the
+ * order the settings page lists them.
+ */
+const LEAGUE_SETTINGS = {
+  WaiverChannelId: { label: 'Waiver Channel ID', kind: 'channel' },
+  RoleId: { label: 'Role ID', kind: 'role' },
+} as const;
+
+type LeagueSettingName = keyof typeof LEAGUE_SETTINGS;
 type LeagueSettingKey = `${Leagues}${LeagueSettingName}`;
 
 const LEAGUES = Object.values(Leagues);
+const LEAGUE_SETTING_NAMES = Object.keys(
+  LEAGUE_SETTINGS,
+) as LeagueSettingName[];
 
 /**
- * One league's settings, in the order the settings page lists them. Built from
- * the Leagues list, so a new league gets its settings by being added there.
+ * Each league's setting keys. Built from the Leagues list, so a new league gets
+ * its settings by being added there.
  */
-const leagueSettings = (league: Leagues) => {
-  const name = league.charAt(0).toUpperCase() + league.slice(1);
-  return {
-    [`${league}WaiverChannelId`]: {
-      label: `${name} Waiver Channel ID`,
-      kind: 'channel',
-      group: 'leagues',
-    },
-    [`${league}RoleId`]: {
-      label: `${name} Role ID`,
-      kind: 'role',
-      group: 'leagues',
-    },
-  };
-};
+export const LEAGUE_SETTING_KEYS = LEAGUES.map(league => ({
+  league,
+  keys: LEAGUE_SETTING_NAMES.map(
+    (name): LeagueSettingKey => `${league}${name}`,
+  ),
+}));
 
-/**
- * Every setting the admin settings page can edit. A key has to be listed here
- * before anything can read or write it, so a typo is a type error rather than a
- * setting that silently never takes effect.
- */
+const leagueSettings = Object.fromEntries(
+  LEAGUES.flatMap(league =>
+    LEAGUE_SETTING_NAMES.map((name): [string, SiteSettingDefinition] => [
+      `${league}${name}`,
+      {
+        label: `${leagueLabel(league)} ${LEAGUE_SETTINGS[name].label}`,
+        kind: LEAGUE_SETTINGS[name].kind,
+      },
+    ]),
+  ),
+) as Record<LeagueSettingKey, SiteSettingDefinition>;
+
+/** The settings there is one of. `group` is the settings page section. */
 const SHARED_SETTINGS = {
   adminAlertsChannelId: {
     label: 'Admin Alerts Channel ID',
@@ -74,7 +82,7 @@ const SHARED_SETTINGS = {
   sleeperAdminId: {
     label: 'Admin Sleeper ID',
     description:
-      'The placeholder Sleeper account that holds unclaimed teams. League syncs skip its teams.',
+      'The placeholder Sleeper account that holds unclaimed teams. League syncs skip its teams. Leave empty to use the built-in account.',
     kind: 'sleeperUser',
     group: 'sleeper',
   },
@@ -82,10 +90,21 @@ const SHARED_SETTINGS = {
 
 export type SiteSettingKey = keyof typeof SHARED_SETTINGS | LeagueSettingKey;
 
-export const SITE_SETTINGS = {
+/**
+ * Every setting the admin settings page can edit. A key has to be listed here
+ * before anything can read or write it, so a typo is a type error rather than a
+ * setting that silently never takes effect.
+ */
+export const SITE_SETTINGS: Record<SiteSettingKey, SiteSettingDefinition> = {
   ...SHARED_SETTINGS,
-  ...Object.assign({}, ...LEAGUES.map(leagueSettings)),
-} as Record<SiteSettingKey, SiteSettingDefinition>;
+  ...leagueSettings,
+};
+
+/** The keys of the settings there is one of, by section of the settings page. */
+export const sharedSettingKeys = (group: 'channels' | 'sleeper') =>
+  (Object.keys(SHARED_SETTINGS) as (keyof typeof SHARED_SETTINGS)[]).filter(
+    key => SHARED_SETTINGS[key].group === group,
+  );
 
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTINGS) as SiteSettingKey[];
 
