@@ -7,6 +7,7 @@ import {
   deleteChannelMessage,
   editChannelMessage,
   getServerEmojis,
+  isMessageInDiscord,
   sendMessageToChannel,
 } from '~/../bot/utils';
 import { getSetting } from '~/models/siteSetting.server';
@@ -14,6 +15,7 @@ import type { Writeup, WriteupKey } from '~/models/writeup.server';
 import {
   claimWriteup,
   getWriteup,
+  markMessagesGone,
   releaseWriteup,
   updateWriteup,
   writeupNamedMembers,
@@ -122,6 +124,29 @@ async function syncMessages(
     await updateWriteup(writeup.id, { messageIds: [...messageIds] });
   }
   return 'synced';
+}
+
+/**
+ * A writeup as it stands, after asking Discord whether its messages are still
+ * there, so the page can offer to post it again once they are deleted. When
+ * Discord can't say, it is taken as it was last known.
+ */
+export async function getWriteupCheckedInDiscord(key: WriteupKey) {
+  const writeup = await getWriteup(key);
+  if (!writeup?.channelId || writeup.messagesGone) return writeup;
+  const { channelId, messageIds } = writeup;
+  try {
+    const present = await Promise.all(
+      messageIds.map(messageId => isMessageInDiscord({ channelId, messageId })),
+    );
+    if (present.every(Boolean) || !(await markMessagesGone(writeup))) {
+      return writeup;
+    }
+    return { ...writeup, messagesGone: true };
+  } catch (error) {
+    console.error('Checking a writeup in Discord failed:', error);
+    return writeup;
+  }
 }
 
 /**

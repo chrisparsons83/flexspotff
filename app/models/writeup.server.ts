@@ -34,6 +34,22 @@ export async function updateWriteup(
   return prisma.writeup.update({ where: { id }, data });
 }
 
+/**
+ * Records that Discord no longer has a writeup's messages. Does nothing, and
+ * says so, if the writeup has been changed since it was read or is being sent
+ * now, since the messages looked up may not be the ones it has.
+ */
+export async function markMessagesGone({
+  id,
+  messageIds,
+}: Pick<Writeup, 'id' | 'messageIds'>) {
+  const { count } = await prisma.writeup.updateMany({
+    where: { id, messageIds: { equals: messageIds }, sendingUntil: null },
+    data: { messagesGone: true },
+  });
+  return count > 0;
+}
+
 /** Longer than any one post takes, so only a crash leaves it to run out. */
 const SENDING_MS = 2 * 60 * 1000;
 

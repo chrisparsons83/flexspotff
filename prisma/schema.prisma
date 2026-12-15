@@ -1565,7 +1565,7 @@ enum WriteupState {
   SKIPPED
 }
 
-/// An admin's recap of one side game week, posted to that game's Discord
+/// What an admin wrote about one side game week, posted to that game's Discord
 /// channel with its standings. No row means nobody has started it.
 model Writeup {
   id        String   @id @default(cuid())

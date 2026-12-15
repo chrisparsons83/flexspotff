@@ -1,12 +1,14 @@
 import {
   deleteChannelMessage,
   editChannelMessage,
+  isMessageInDiscord,
   sendMessageToChannel,
   setUserRole,
 } from '../../bot/utils';
 import { DiscordAPIError, REST } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const get = vi.spyOn(REST.prototype, 'get');
 const post = vi.spyOn(REST.prototype, 'post');
 const put = vi.spyOn(REST.prototype, 'put');
 const patch = vi.spyOn(REST.prototype, 'patch');
@@ -43,6 +45,7 @@ const apiError = (code: number) =>
 
 describe('Discord posting switch', () => {
   beforeEach(() => {
+    get.mockReset().mockResolvedValue(undefined);
     post.mockReset().mockResolvedValue(undefined);
     put.mockReset().mockResolvedValue(undefined);
     patch.mockReset().mockResolvedValue(undefined);
@@ -124,6 +127,18 @@ describe('Discord posting switch', () => {
       await expect(
         editChannelMessage({ ...at, messageData }),
       ).rejects.toBeInstanceOf(DiscordAPIError);
+    });
+
+    it('says whether a message is still in Discord', async () => {
+      expect(await isMessageInDiscord(at)).toBe(true);
+
+      get.mockRejectedValueOnce(apiError(10008));
+      expect(await isMessageInDiscord(at)).toBe(false);
+
+      get.mockRejectedValueOnce(apiError(50001));
+      await expect(isMessageInDiscord(at)).rejects.toBeInstanceOf(
+        DiscordAPIError,
+      );
     });
 
     it('counts a message already gone as deleted', async () => {

@@ -2,6 +2,7 @@ import * as botUtils from '../../../bot/utils';
 import type { StandingsRow, WeeklyFigures } from './figures';
 import * as figuresModule from './figures.server';
 import {
+  getWriteupCheckedInDiscord,
   postWriteup,
   saveWriteup,
   sendTestWriteup,
@@ -109,6 +110,7 @@ describe('writeup posting', () => {
       async () => `message-${next++}`,
     );
     vi.mocked(botUtils.editChannelMessage).mockResolvedValue('edited');
+    vi.mocked(botUtils.isMessageInDiscord).mockResolvedValue(true);
     vi.mocked(botUtils.getServerEmojis).mockResolvedValue([
       { id: '77', name: 'nfl', animated: false },
     ]);
@@ -331,6 +333,38 @@ describe('writeup posting', () => {
         messagesGone: false,
         messageIds: ['message-2'],
       });
+    });
+  });
+
+  describe('opening a writeup whose messages may be deleted', () => {
+    beforeEach(async () => {
+      await post(longText('Long', 'end'));
+    });
+
+    it('notices when any of them is gone, and can post it again', async () => {
+      expect((await getWriteupCheckedInDiscord(KEY))?.messagesGone).toBe(false);
+
+      vi.mocked(botUtils.isMessageInDiscord).mockImplementation(
+        async ({ messageId }) => messageId !== 'message-2',
+      );
+      expect((await getWriteupCheckedInDiscord(KEY))?.messagesGone).toBe(true);
+      expect((await post('Again')).status).toBe('success');
+      expect((await getWriteup(KEY))?.messageIds).toEqual(['message-3']);
+    });
+
+    it('leaves it as it was when Discord cannot say', async () => {
+      vi.mocked(botUtils.isMessageInDiscord).mockRejectedValue(
+        new Error('Discord is down'),
+      );
+      expect((await getWriteupCheckedInDiscord(KEY))?.messagesGone).toBe(false);
+    });
+
+    it('leaves it alone while it is being sent', async () => {
+      vi.mocked(botUtils.isMessageInDiscord).mockResolvedValue(false);
+      await prisma.writeup.updateMany({
+        data: { sendingUntil: new Date(Date.now() + 60_000) },
+      });
+      expect((await getWriteupCheckedInDiscord(KEY))?.messagesGone).toBe(false);
     });
   });
 

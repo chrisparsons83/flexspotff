@@ -171,6 +171,26 @@ export const editChannelMessage = async ({
 };
 
 /**
+ * Whether a message is still in Discord. Takes it that it is while Discord
+ * posting is off, without asking.
+ */
+export const isMessageInDiscord = async ({
+  channelId,
+  messageId,
+}: MessageLocation): Promise<boolean> => {
+  if (!isDiscordPostingOn()) return true;
+
+  try {
+    await rest.get(Routes.channelMessage(channelId, messageId));
+    return true;
+  } catch (error) {
+    if (isGone(error)) return false;
+    console.error('Error looking up message:', error);
+    throw error;
+  }
+};
+
+/**
  * Deletes a message. One already gone counts as deleted. Does nothing while
  * Discord posting is off.
  */

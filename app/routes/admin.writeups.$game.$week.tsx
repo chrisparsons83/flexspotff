@@ -21,6 +21,7 @@ import { getWriteupFigures } from '~/libs/writeups/figures.server';
 import { WRITEUP_GAMES, writeupGameFromSlug } from '~/libs/writeups/games';
 import type { WriteupResult } from '~/libs/writeups/post.server';
 import {
+  getWriteupCheckedInDiscord,
   postWriteup,
   saveWriteup,
   sendTestWriteup,
@@ -31,7 +32,7 @@ import { isDiscordId } from '~/libs/writeups/text';
 import { getCurrentSeason } from '~/models/season.server';
 import { getSettingValues } from '~/models/siteSetting.server';
 import { getUsers } from '~/models/user.server';
-import { getWriteup, writeupNamedMembers } from '~/models/writeup.server';
+import { writeupNamedMembers } from '~/models/writeup.server';
 import { authenticator, requireAdmin } from '~/services/auth.server';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
 import type { RouteHandle } from '~/utils/route-handle';
@@ -111,7 +112,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const { key, figures, picks } = await findWeek(params);
   const { label, channelSetting } = WRITEUP_GAMES[key.game];
   const [writeup, members, settings] = await Promise.all([
-    getWriteup(key),
+    getWriteupCheckedInDiscord(key),
     getUsers(),
     getSettingValues([channelSetting, 'adminAlertsChannelId']),
   ]);

@@ -80,6 +80,7 @@ describe('admin writeups routes', () => {
       picks: { game: 'LOCKS', picks: [] },
     });
     vi.mocked(writeupModel.writeupNamedMembers).mockReturnValue({});
+    vi.mocked(postModule.getWriteupCheckedInDiscord).mockResolvedValue(null);
     vi.mocked(userModel.getUsers).mockResolvedValue([]);
     vi.mocked(settingModel.getSettingValues).mockResolvedValue({
       locksChannelId: '300000000000000001',
