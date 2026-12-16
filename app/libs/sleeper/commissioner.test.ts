@@ -107,6 +107,15 @@ describe('Sleeper commissioner client', () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
+  it.each([{}, { locked: 0 }])(
+    'never sends locked alone, given the settings %j',
+    async empty => {
+      await failureOf(lockRoster('league-1', 4, empty));
+
+      expect(mockFetch).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([0, undefined])(
     'fails when the response has locked as %s',
     async locked => {
@@ -170,10 +179,17 @@ describe('Sleeper commissioner client', () => {
         errors: [{ code: 'unauthorized', message: 'Unauthorized' }],
       });
       expect(await checkSleeperToken()).toBe('rejected');
+
+      respond(null, 401);
+      expect(await checkSleeperToken()).toBe('rejected');
     });
 
     it('does not call an outage a rejected token', async () => {
       respond(null, 502);
+      expect(await checkSleeperToken()).toBe('unavailable');
+
+      // What a firewall answers, whatever the token.
+      respond(null, 403);
       expect(await checkSleeperToken()).toBe('unavailable');
 
       mockFetch.mockRejectedValue(new Error('ECONNRESET'));

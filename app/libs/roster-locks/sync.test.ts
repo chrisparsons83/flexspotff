@@ -1,6 +1,7 @@
 import losers2020 from '../../../test/fixtures/sleeper/losers-bracket-2020-admiral.json';
 import winners2020 from '../../../test/fixtures/sleeper/winners-bracket-2020-admiral.json';
 import { lockEliminatedTeams } from './sync.server';
+import { ClientError } from 'graphql-request';
 import { DateTime } from 'luxon';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '~/db.server';
@@ -353,6 +354,41 @@ describe('lockEliminatedTeams', () => {
 
     expect(alertTexts()).toHaveLength(1);
     expect(alertTexts()[0]).toContain('copy the `Authorization` request');
+  });
+
+  it('alerts a rejected token once a week, however many teams it fails', async () => {
+    await addLeague('Dragon');
+    const decided = sleeper.Dragon;
+    sleeper.Dragon = { ...decided, winners: null, losers: null };
+    answer = () => ({
+      errors: [{ code: 'unauthorized', message: 'Unauthorized' }],
+    });
+
+    const report = await lockEliminatedTeams({ now: MONDAY_15 });
+    // Dragon's results arrive after the token was already alerted.
+    sleeper.Dragon = decided;
+    await lockEliminatedTeams({ now: MONDAY_15 });
+
+    expect(report.errors).toHaveLength(4);
+    expect(alertTexts()).toHaveLength(1);
+    expect(alertTexts()[0].match(/rejected the token/g)).toHaveLength(1);
+  });
+
+  it('keeps request details out of a failed score refresh', async () => {
+    await setWeekStatus(15, 'in_game');
+    vi.mocked(syncs.syncNflGameWeek).mockRejectedValue(
+      new ClientError(
+        { status: 502, headers: { cookie: 'response-detail' } } as never,
+        { query: 'request-detail' },
+      ),
+    );
+
+    const report = await lockEliminatedTeams({ now: MONDAY_15 });
+
+    expect(report.errors[0]).toContain('HTTP 502');
+    expect(JSON.stringify([report, alertTexts()])).not.toMatch(
+      /request-detail|response-detail/,
+    );
   });
 
   it('carries on past a league Sleeper will not serve', async () => {

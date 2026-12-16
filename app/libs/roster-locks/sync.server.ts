@@ -6,6 +6,7 @@ import {
   type LeagueBrackets,
   type PathResult,
 } from './eliminations';
+import { ClientError } from 'graphql-request';
 import { DateTime } from 'luxon';
 import { ZodError } from 'zod';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
@@ -251,12 +252,14 @@ async function checkLeague({
   const fail = (subject: string, name: string, error: unknown) => {
     const kind =
       error instanceof SleeperCommissionerError ? error.kind : 'error';
+    const unauthorized = kind === 'unauthorized';
     findings.failures.push({
       year,
       week,
-      key: `${subject}:${kind}`,
+      // A rejected token fails every team the same way, so it is one failure.
+      key: unauthorized ? 'token' : `${subject}:${kind}`,
       text: `${name}: ${describeError(error)}`,
-      unauthorized: kind === 'unauthorized',
+      unauthorized,
     });
   };
 
@@ -395,9 +398,14 @@ async function postAlerts(findings: Findings): Promise<string[]> {
 
   const failures = await withoutAlertedRosterLocks(findings.failures);
   if (failures.length > 0) {
-    const lines = failures.map(failure => `- ${failure.text}`);
+    const lines = failures
+      .filter(failure => !failure.unauthorized)
+      .map(failure => `- ${failure.text}`);
     if (failures.some(failure => failure.unauthorized)) {
-      lines.push(REPLACE_TOKEN_STEPS);
+      lines.push(
+        '- Sleeper rejected the token, so no roster can be locked.',
+        REPLACE_TOKEN_STEPS,
+      );
     }
     const posted = await post(
       `**Roster locks failed.** The next run tries again:\n${lines.join('\n')}`,
@@ -420,5 +428,9 @@ function listByLeague(teams: LeagueTeam[]) {
 
 function describeError(error: unknown) {
   if (error instanceof ZodError) return 'Sleeper sent an unexpected answer';
+  // Its own message holds the whole request and response.
+  if (error instanceof ClientError) {
+    return `Sleeper's scores request failed (HTTP ${error.response.status})`;
+  }
   return error instanceof Error ? error.message : 'Unknown error';
 }

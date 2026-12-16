@@ -80,10 +80,11 @@ async function commissionerRequest(
     );
   }
 
-  if (res.status === 401 || res.status === 403) {
+  // Not 403: a firewall in front of Sleeper can send that whatever the token is.
+  if (res.status === 401) {
     throw new SleeperCommissionerError(
       'unauthorized',
-      `Sleeper rejected the token (HTTP ${res.status})`,
+      'Sleeper rejected the token (HTTP 401)',
     );
   }
   if (!res.ok) {
@@ -160,6 +161,13 @@ export async function lockRoster(
 ): Promise<void> {
   const off = sleeperWritesOffReason();
   if (off) throw new SleeperCommissionerError('refused', off);
+
+  if (Object.keys(settings).every(key => key === 'locked')) {
+    throw new SleeperCommissionerError(
+      'refused',
+      'Not written: Sleeper returned no other roster settings to send back',
+    );
+  }
 
   const entries = Object.entries({ ...settings, locked: 1 });
   const unsendable = entries.filter(
