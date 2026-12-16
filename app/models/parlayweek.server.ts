@@ -69,62 +69,38 @@ export async function updateParlayWeek(parlayWeek: ParlayWeek) {
   });
 }
 
-async function createParlayWeekWithLines(
+/**
+ * Creates the closed, automation-owned week an automatic attempt writes its
+ * board into, or an alert marks. It is created before any odds call, so the
+ * week records the attempt even if the run dies mid-call; an admin can see it
+ * on the admin page and finish it by hand.
+ */
+export async function createClosedParlayWeek(
   year: ParlayWeek['year'],
   weekNumber: ParlayWeek['weekNumber'],
-  lines: ParlayLineInput[],
-  isOpen: boolean,
 ) {
-  // A nested create writes the board in the same statement, so the week can
-  // never exist without the lines it was created for.
   return prisma.parlayWeek.create({
     data: {
       year,
       weekNumber,
-      isOpen,
+      isOpen: false,
       isWeekScored: false,
       autoManaged: true,
       openAlertedAt: null,
       scoreAlertedAt: null,
       openAttempts: 0,
       bracketAlertedAt: null,
-      linesFetchedAt: lines.length > 0 ? new Date() : null,
-      lines: { create: lines },
+      linesFetchedAt: null,
     },
   });
-}
-
-/**
- * Creates a closed, automation-owned week holding the lines known so far. The
- * automation uses this while it waits for the rest of the slate, so an admin
- * can see the partial board and finish it by hand.
- */
-export async function createClosedParlayWeekWithLines(
-  year: ParlayWeek['year'],
-  weekNumber: ParlayWeek['weekNumber'],
-  lines: ParlayLineInput[],
-) {
-  return createParlayWeekWithLines(year, weekNumber, lines, false);
-}
-
-/**
- * Creates an automation-owned week, writes the whole board and opens it in one
- * statement, so a crash cannot leave an open week without its lines.
- */
-export async function createAndOpenParlayWeek(
-  year: ParlayWeek['year'],
-  weekNumber: ParlayWeek['weekNumber'],
-  lines: ParlayLineInput[],
-) {
-  return createParlayWeekWithLines(year, weekNumber, lines, true);
 }
 
 /**
  * Brings a week's board up to date with a fetch, in one transaction. A moved
  * line is withdrawn and its new price added as a new line, so saved parlays
  * keep the odds they were saved at. Lines outside the fetch's scope are left
- * alone. `open` opens the week in the same transaction and clears any
- * first-failure marker so a later failure can alert again.
+ * alone. `open` opens the week in the same transaction and clears the
+ * failed-open alert marker.
  */
 export async function writeParlayWeekLines(
   parlayWeek: ParlayWeek,

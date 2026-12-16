@@ -285,7 +285,7 @@ async function removeGamesSleeperNoLongerLists(
     staleGameIds.length > 0
   ) {
     console.warn(
-      `NFL schedule sync for ${year}: removed ${poolGameIds.length} spread pool game(s), ${locksGameIds.length} locks game(s) and ${count} of ${staleGameIds.length} NFL game(s) Sleeper no longer lists; moved ${playerPicks.moved} and removed ${playerPicks.removed} DFS Survivor or QB Streaming pick(s); moved the Parlay Challenge lines of ${parlayGames.moved} game(s), and kept ${parlayGames.kept} game(s) with lines and no reissued game for an admin.`,
+      `NFL schedule sync for ${year}: removed ${poolGameIds.length} spread pool game(s), ${locksGameIds.length} locks game(s) and ${count} of ${staleGameIds.length} NFL game(s) Sleeper no longer lists; moved ${playerPicks.moved} and removed ${playerPicks.removed} DFS Survivor or QB Streaming pick(s); moved the Parlay Challenge lines of ${parlayGames.moved} game(s), and kept ${parlayGames.kept} game(s) with lines and no reissued game, whose lines Score Week voids.`,
     );
   }
 }
@@ -295,8 +295,11 @@ async function removeGamesSleeperNoLongerLists(
  * reissued for it: the same two teams in the same week. Saved parlays keep
  * their legs, and the stale game, left with nothing on it, is deleted. A game
  * with no reissue, such as one postponed out of the week, keeps its lines and
- * is not deleted, since that would delete the legs with it; an admin settles
- * them.
+ * is not deleted, since that would delete the legs with it; Score Week voids
+ * its lines once the game is a day past kickoff, so no admin is needed.
+ *
+ * Score Week also calls this for the games it finds dropped, so a reissued
+ * game takes the lines even when no admin sync has run.
  */
 export async function moveParlayLinesToRealGames(
   year: number,

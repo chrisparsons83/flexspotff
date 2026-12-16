@@ -11,7 +11,7 @@ import { PLAYOFF_GAMES, parlayAutomationCovers } from '~/libs/parlay/launch';
 import { getWeekNflGames } from '~/models/nflgame.server';
 import type { ParlayWeek } from '~/models/parlayweek.server';
 import {
-  createClosedParlayWeekWithLines,
+  createClosedParlayWeek,
   getParlayWeekByYearAndWeek,
   markParlayWeekBracketAlerted,
   markParlayWeekOpenAlerted,
@@ -24,7 +24,7 @@ import {
  * How many runs may ask the Odds API to open one week: the first, then up to
  * three retries, one per six-hour run.
  */
-export const MAX_OPEN_ATTEMPTS = 4;
+const MAX_OPEN_ATTEMPTS = 4;
 
 /**
  * The Parlay Challenge half of the opening phase, for the weeks
@@ -76,7 +76,7 @@ export const parlayChallengeOpener: SideGameOpener = {
 
     // The week is written, and the attempt counted, before the odds call.
     const parlayWeek = await recordParlayOpenAttempt(
-      existing ?? (await createClosedParlayWeekWithLines(year, week, [])),
+      existing ?? (await createClosedParlayWeek(year, week)),
     );
 
     const odds = await fetchParlayLinesResult(year, week, nflGames, {
@@ -109,11 +109,13 @@ export const parlayChallengeOpener: SideGameOpener = {
       detail: `${nflGames.length} games are on the board (${credits})`,
     };
     if (odds.propFailures > 0) {
-      outcome.warning = `Parlay Challenge week ${week}: props failed to load for ${
-        odds.propFailures
-      } ${
+      // In the opened alert as well as the run report, so the admin who reads
+      // the alert knows the board is short.
+      const missing = `Props failed to load for ${odds.propFailures} ${
         odds.propFailures === 1 ? 'game' : 'games'
-      }; an admin can refresh the board.`;
+      }: press Update Lines on the admin page to add them.`;
+      outcome.detail += `. ${missing}`;
+      outcome.warning = `Parlay Challenge week ${week}: ${missing}`;
     }
     return outcome;
   },
@@ -209,7 +211,7 @@ export async function alertIncompleteBracket(
     week,
     async () =>
       markParlayWeekBracketAlerted(
-        existing ?? (await createClosedParlayWeekWithLines(year, week, [])),
+        existing ?? (await createClosedParlayWeek(year, week)),
       ),
   );
 }

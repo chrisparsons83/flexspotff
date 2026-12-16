@@ -160,7 +160,7 @@ describe('syncNflGameWeek', () => {
     ]);
   });
 
-  it('keeps parlay lines on a stale game with no reissue, for an admin', async () => {
+  it('keeps parlay lines on a stale game with no reissue, for Score Week to void', async () => {
     vi.mocked(sleeperApi.getNflScores).mockResolvedValue({
       scores: [sleeperGame('other', 6)],
     });

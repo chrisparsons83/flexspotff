@@ -197,7 +197,7 @@ const DROPPED_AFTER_MS = 24 * 60 * 60 * 1000;
  * only counts once a day past its kickoff, so a game missing from one answer
  * does not void real bets.
  */
-export function droppedGameIds(
+function droppedGameIds(
   games: { id: string; sleeperGameId: string; gameStartTime: Date }[],
   listedGameIds: Set<string>,
   now: Date,

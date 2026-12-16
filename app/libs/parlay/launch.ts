@@ -6,7 +6,7 @@ import { FIRST_POSTSEASON_WEEK, SUPER_BOWL_WEEK } from '~/utils/nfl-weeks';
  * its own: an automated 2026 week 16 or 17 would start the game early and
  * spend a couple of hundred Odds API credits a week.
  */
-export const PARLAY_LAUNCH = { year: 2026, week: FIRST_POSTSEASON_WEEK };
+const PARLAY_LAUNCH = { year: 2026, week: FIRST_POSTSEASON_WEEK };
 
 /**
  * Whether the weekly automation opens and scores this Parlay Challenge week.

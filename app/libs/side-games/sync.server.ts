@@ -231,8 +231,8 @@ async function openPlayoffWeek(
 }
 
 /**
- * Runs each opener on one week. A game that throws is reported without
- * stopping the others, mirroring scoring.
+ * The one alert for a playoff round Sleeper still lists only part of; see
+ * `alertIncompleteBracket`. A failure is reported, never thrown.
  */
 async function alertShortRound(
   year: number,
@@ -249,6 +249,10 @@ async function alertShortRound(
   }
 }
 
+/**
+ * Runs each opener on one week. A game that throws is reported without
+ * stopping the others, mirroring scoring.
+ */
 async function runOpeners(
   openers: SideGameOpener[],
   year: number,

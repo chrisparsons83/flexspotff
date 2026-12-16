@@ -23,9 +23,7 @@ describe('parlayChallengeOpener before launch', () => {
     }
 
     expect(parlayWeekModel.getParlayWeekByYearAndWeek).not.toHaveBeenCalled();
-    expect(
-      parlayWeekModel.createClosedParlayWeekWithLines,
-    ).not.toHaveBeenCalled();
+    expect(parlayWeekModel.createClosedParlayWeek).not.toHaveBeenCalled();
     expect(nflGameModel.getWeekNflGames).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });

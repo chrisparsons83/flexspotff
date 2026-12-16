@@ -14,7 +14,6 @@ import * as parlayWeekModel from '~/models/parlayweek.server';
 import * as playerModel from '~/models/players.server';
 import * as seasonModel from '~/models/season.server';
 import * as auth from '~/services/auth.server';
-import * as helpers from '~/utils/helpers';
 
 vi.mock('~/libs/admin-alerts.server', () => ({
   postAdminAlert: vi.fn(),
@@ -34,7 +33,6 @@ vi.mock('~/models/parlayline.server');
 vi.mock('~/models/parlayweek.server');
 vi.mock('~/models/players.server');
 vi.mock('~/models/season.server');
-vi.mock('~/utils/helpers');
 vi.mock('~/db.server', () => ({
   prisma: {},
 }));
@@ -118,7 +116,6 @@ describe('admin.parlay-challenge action', () => {
     );
     vi.mocked(parlayLineModel.getParlayLineCoverage).mockResolvedValue([]);
     vi.mocked(playerModel.getPlayersOnNflTeams).mockResolvedValue([]);
-    vi.mocked(helpers.areAllNflGamesComplete).mockResolvedValue(false);
     vi.mocked(syncs.syncNflGameWeek).mockResolvedValue({
       listedGameIds: new Set(),
     });
