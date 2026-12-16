@@ -36,6 +36,14 @@ summary
 **Kickoff**: The moment an NFL game starts, when picks on that game lock.
 _Avoid_: game start, game time, launch
 
+## Playoffs
+
+**Eliminated** (of a team): No longer able to win its league or finish as the
+sacko. _Avoid_: knocked out, out of the playoffs
+
+**Roster lock**: Stopping an eliminated team from making roster moves in Sleeper
+for the rest of the season. _Avoid_: freeze, lineup lock
+
 ## Schedule
 
 **NFL week**: A numbered week of the NFL schedule, and what a side game week

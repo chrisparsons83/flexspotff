@@ -34,6 +34,17 @@ export const sleeperTeamJson = z.array(
 );
 export type SleeperTeamJson = z.infer<typeof sleeperTeamJson>;
 
+/**
+ * Every setting Sleeper holds on a roster, with no key stripped, since locking a
+ * roster sends all of them back.
+ */
+export const sleeperRosterSettingsJson = z.array(
+  z.object({
+    roster_id: z.number(),
+    settings: z.record(z.unknown()).nullable(),
+  }),
+);
+
 export const sleeperDraftJson = z.object({
   status: z.string(),
   season: z.string(),

@@ -114,6 +114,20 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
       "Posts each league's waiver claims and failed bids to the waiver report channel. Wednesdays at 12:20am PT - the last league's batch lands around 12:14 - retrying at 12:35 and 12:50 for any league Sleeper has not finished processing.",
   },
   {
+    name: 'lock-eliminated-rosters',
+    cron: '*/15 * * * 1,2',
+    timezone: 'America/Los_Angeles',
+    description:
+      'Locks the Sleeper roster of every team that can no longer win its league or finish as the sacko, once every game of a playoff week is complete, and posts who was locked to the admin alerts channel. Never unlocks a team, or locks one again after a commissioner unlocks it. Every 15 minutes from 5pm PT Monday until waivers run just after midnight Wednesday; does nothing outside the playoffs. Run Now works at any hour.',
+  },
+  {
+    name: 'check-sleeper-token',
+    cron: '0 9 * * 1',
+    timezone: 'America/Los_Angeles',
+    description:
+      'Checks the commissioner login that locks rosters in Sleeper, and posts an admin alert when it is missing, rejected or within 30 days of expiring. Mondays at 9am PT, all year.',
+  },
+  {
     name: 'sync-member-profiles',
     cron: '15 * * * *',
     description:

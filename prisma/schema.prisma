@@ -680,6 +680,7 @@ model League {
   playoffGames       PlayoffGame[]
   waiverTransactions WaiverTransaction[]
   waiverReports      WaiverReport[]
+  rosterLocks        RosterLock[]
 }
 
 enum BracketType {
@@ -1508,6 +1509,41 @@ model MemberAlias {
   userId String
 
   @@index([userId])
+}
+
+/// An eliminated team whose roster has been locked in Sleeper. A team with a row
+/// here is never locked again, so a commissioner's manual unlock sticks.
+///
+/// Keyed on Sleeper's roster ID rather than Team, which the league sync replaces
+/// when a roster changes hands.
+model RosterLock {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  league   League @relation(fields: [leagueId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  leagueId String
+  rosterId Int
+
+  /// The game that eliminated the team.
+  bracket BracketType
+  round   Int
+
+  /// When admins were told a stat correction put the team back in contention.
+  backInContentionAlertedAt DateTime?
+
+  @@unique([leagueId, rosterId])
+}
+
+/// A roster lock problem admins have already been told about, so the job's next
+/// run 15 minutes later does not repeat it. `week` is the playoff week it was
+/// about.
+model RosterLockAlert {
+  year      Int
+  week      Int
+  key       String
+  createdAt DateTime @default(now())
+
+  @@id([year, week, key])
 }
 
 // The latest run of each scheduled job in app/utils/jobs.ts, written by the job

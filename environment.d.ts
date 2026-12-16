@@ -12,6 +12,7 @@ declare global {
       FORCE_ADMIN: string;
       SENTRY_DSN: string;
       SESSION_SECRET: string;
+      SLEEPER_AUTH_TOKEN?: string;
       WEBSITE_URL: string;
     }
   }
