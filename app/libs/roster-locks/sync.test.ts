@@ -259,6 +259,25 @@ describe('lockEliminatedTeams', () => {
     expect(writes).toEqual([]);
   });
 
+  it('alerts once from 9pm Tuesday when the week never finishes', async () => {
+    await setWeekStatus(15, 'postponed');
+    // Alerted on its own, and must not use up the alert for the week.
+    vi.mocked(syncs.syncNflGameWeek).mockRejectedValueOnce(new Error('Down'));
+    await lockEliminatedTeams({ now: MONDAY_15 });
+    alerts.mockClear();
+
+    await lockEliminatedTeams({ now: pacific('2026-12-22T20:45') });
+    expect(alerts).not.toHaveBeenCalled();
+
+    const report = await lockEliminatedTeams({ now: TUESDAY_15 });
+    await lockEliminatedTeams({ now: pacific('2026-12-22T21:15') });
+
+    expect(writes).toEqual([]);
+    expect(report.errors).toHaveLength(1);
+    expect(alertTexts()).toHaveLength(1);
+    expect(alertTexts()[0]).toContain('week 15 still has an unfinished game');
+  });
+
   it('refreshes a week whose games should be over before judging it', async () => {
     await setWeekStatus(15, 'in_game');
     vi.mocked(syncs.syncNflGameWeek).mockImplementation(async () => {
@@ -276,6 +295,7 @@ describe('lockEliminatedTeams', () => {
 
     await lockEliminatedTeams({ now: MONDAY_15 });
     expect(written()).toEqual([1, 2, 6]);
+    expect(alertTexts().join()).not.toContain('Roster 4');
 
     // Recorded, so the commissioner unlocking it sticks.
     sleeper.Admiral.rosters[4].locked = 0;
@@ -400,6 +420,20 @@ describe('lockEliminatedTeams', () => {
     expect(written('Dragon')).toEqual(ROUND_1);
     expect(report.errors).toHaveLength(1);
     expect(report.errors[0]).toContain('Admiral');
+  });
+
+  it('says who was locked on the next run when Discord did not take it', async () => {
+    alerts.mockRejectedValueOnce(new Error('Discord is down'));
+    await lockEliminatedTeams({ now: MONDAY_15 });
+
+    await lockEliminatedTeams({ now: TUESDAY_15 });
+    await lockEliminatedTeams({ now: TUESDAY_15 });
+
+    expect(written()).toEqual(ROUND_1);
+    expect(alerts).toHaveBeenCalledTimes(2);
+    for (const roster of ROUND_1) {
+      expect(alertTexts()[1]).toContain(`Roster ${roster}`);
+    }
   });
 
   it('posts a failure alert again when Discord did not take it', async () => {

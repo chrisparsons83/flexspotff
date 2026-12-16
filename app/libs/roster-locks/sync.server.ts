@@ -6,9 +6,13 @@ import {
   type LeagueBrackets,
   type PathResult,
 } from './eliminations';
-import { ClientError } from 'graphql-request';
+import { errorMessage } from './errors';
+import {
+  PACIFIC,
+  PlayoffWeeks,
+  type WeekProblem,
+} from './playoff-weeks.server';
 import { DateTime } from 'luxon';
-import { ZodError } from 'zod';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
 import { getLeagueBracket, getRosterSettings } from '~/libs/sleeper/api.server';
 import {
@@ -17,10 +21,8 @@ import {
   SleeperCommissionerError,
   sleeperWritesOffReason,
 } from '~/libs/sleeper/commissioner.server';
-import { syncNflGameWeek } from '~/libs/syncs.server';
 import type { GetLeaguesByYearElement } from '~/models/league.server';
 import { getLeaguesByYear } from '~/models/league.server';
-import { getWeekNflGames } from '~/models/nflgame.server';
 import type {
   RosterLock,
   RosterLockAlertKey,
@@ -38,8 +40,6 @@ import {
   isUsablePlayoffWeekStart,
 } from '~/utils/seasonStructure';
 
-const PACIFIC = 'America/Los_Angeles';
-
 type League = GetLeaguesByYearElement;
 
 /** A problem worth an alert, keyed so the same one is not posted every run. */
@@ -47,10 +47,28 @@ type Failure = RosterLockAlertKey & { text: string; unauthorized: boolean };
 
 type LeagueTeam = { league: string; team: string };
 
+/**
+ * What each alert is remembered by. The prefixes keep one kind of alert from
+ * hiding another about the same league or team.
+ */
+const alertKey = {
+  locked: (leagueId: string, rosterId: number) =>
+    `locked:${leagueId}:${rosterId}`,
+  undecided: (leagueId: string) => `undecided:${leagueId}`,
+  // A rejected token fails every team the same way, so it is one failure.
+  token: () => 'token',
+  nflWeek: (kind: WeekProblem['kind']) => `nfl-week:${kind}`,
+  league: (leagueId: string, kind: string) => `league:${leagueId}:${kind}`,
+  team: (leagueId: string, rosterId: number, kind: string) =>
+    `team:${leagueId}:${rosterId}:${kind}`,
+};
+
 /** What one run found, gathered across leagues so each alert posts once. */
 type Findings = {
-  locked: LeagueTeam[];
+  lockedCount: number;
   alreadyLocked: number;
+  /** Every recorded lock, so one whose alert did not go out is posted later. */
+  locked: (RosterLockAlertKey & LeagueTeam)[];
   backInContention: (LeagueTeam & { id: RosterLock['id'] })[];
   undecided: (RosterLockAlertKey & { league: string })[];
   failures: Failure[];
@@ -98,13 +116,14 @@ export async function lockEliminatedTeams({
   if (!season) return nothing('No current season');
 
   const findings: Findings = {
-    locked: [],
+    lockedCount: 0,
     alreadyLocked: 0,
+    locked: [],
     backInContention: [],
     undecided: [],
     failures: [],
   };
-  const weeks = new PlayoffWeeks(season.year, now, findings.failures);
+  const weeks = new PlayoffWeeks(season.year, now);
 
   let leaguesChecked = 0;
   for (const league of await getLeaguesByYear(season.year)) {
@@ -113,7 +132,8 @@ export async function lockEliminatedTeams({
       : historicalPlayoffWeekStart(league.year);
     const weekOf = (round: number) => firstWeek + round - 1;
 
-    if (await weeks.hasKickedOff(weekOf(FINAL_ROUND))) continue;
+    // The finals' last game has started, so there is nobody left to lock.
+    if (await weeks.allGamesKickedOff(weekOf(FINAL_ROUND))) continue;
     const rounds: number[] = [];
     for (const round of ELIMINATION_ROUNDS) {
       if (await weeks.isFinished(weekOf(round))) rounds.push(round);
@@ -126,9 +146,19 @@ export async function lockEliminatedTeams({
     await checkLeague({
       league,
       rounds,
-      week,
-      undecidedIsLate: now >= (await weeks.undecidedDeadline(week)),
+      weekOf,
+      undecidedIsLate: await weeks.isPastDeadline(week),
       findings,
+    });
+  }
+
+  for (const { week, kind, text } of weeks.problems) {
+    findings.failures.push({
+      year: season.year,
+      week,
+      key: alertKey.nflWeek(kind),
+      text,
+      unauthorized: false,
     });
   }
 
@@ -139,7 +169,7 @@ export async function lockEliminatedTeams({
     return nothing('No playoff round to lock rosters for');
   }
   const message = [
-    `${findings.locked.length} locked`,
+    `${findings.lockedCount} locked`,
     findings.alreadyLocked && `${findings.alreadyLocked} already locked`,
     errors.length && `${errors.length} failed`,
   ]
@@ -154,129 +184,54 @@ function isBeforeMondayEvening(now: Date) {
   return pacific.weekday === 1 && pacific.hour < 17;
 }
 
-/** The NFL weeks playoff rounds are played in, each looked up once a run. */
-class PlayoffWeeks {
-  private finished = new Map<number, Promise<boolean>>();
-  private year: number;
-  private now: Date;
-  private failures: Failure[];
-
-  constructor(year: number, now: Date, failures: Failure[]) {
-    this.year = year;
-    this.now = now;
-    this.failures = failures;
-  }
-
-  /** The finals' last game has started, so there is nobody left to lock. */
-  async hasKickedOff(week: number) {
-    const lastKickoff = await this.lastKickoff(week);
-    return lastKickoff !== null && lastKickoff <= this.now;
-  }
-
-  isFinished(week: number) {
-    let finished = this.finished.get(week);
-    if (!finished) {
-      finished = this.checkFinished(week);
-      this.finished.set(week, finished);
-    }
-    return finished;
-  }
-
-  /**
-   * 9pm Pacific on the first Tuesday from the week's last kickoff, three hours
-   * before waivers run.
-   */
-  async undecidedDeadline(week: number): Promise<Date> {
-    const kickoff = DateTime.fromJSDate(
-      (await this.lastKickoff(week)) ?? this.now,
-    ).setZone(PACIFIC);
-    return kickoff
-      .plus({ days: (2 - kickoff.weekday + 7) % 7 })
-      .set({ hour: 21, minute: 0, second: 0, millisecond: 0 })
-      .toJSDate();
-  }
-
-  /**
-   * Whether every NFL game of the week is complete. The score sync only keeps
-   * the week being played up to date, so a week whose games have all started is
-   * refreshed from Sleeper before it is judged unfinished. A week with no stored
-   * games is not finished.
-   */
-  private async checkFinished(week: number) {
-    if (await this.allGamesComplete(week)) return true;
-    if (!(await this.hasKickedOff(week))) return false;
-
-    try {
-      await syncNflGameWeek(this.year, [week]);
-    } catch (error) {
-      this.failures.push({
-        year: this.year,
-        week,
-        key: 'nfl-games',
-        text: `NFL week ${week} could not be refreshed: ${describeError(
-          error,
-        )}`,
-        unauthorized: false,
-      });
-      return false;
-    }
-    return this.allGamesComplete(week);
-  }
-
-  private async allGamesComplete(week: number) {
-    const games = await getWeekNflGames(this.year, week);
-    return games.length > 0 && games.every(game => game.status === 'complete');
-  }
-
-  private async lastKickoff(week: number) {
-    const games = await getWeekNflGames(this.year, week);
-    return games.at(-1)?.gameStartTime ?? null;
-  }
-}
-
 async function checkLeague({
   league,
   rounds,
-  week,
+  weekOf,
   undecidedIsLate,
   findings,
 }: {
   league: League;
   rounds: number[];
-  /** The NFL week of the latest finished round. */
-  week: number;
+  /** The NFL week a round is played in. */
+  weekOf: (round: number) => number;
   undecidedIsLate: boolean;
   findings: Findings;
 }) {
   const { year } = league;
-  const fail = (subject: string, name: string, error: unknown) => {
+  const latestRound = Math.max(...rounds);
+  const week = weekOf(latestRound);
+  const fail = (
+    keyFor: (kind: string) => string,
+    name: string,
+    error: unknown,
+  ) => {
     const kind =
       error instanceof SleeperCommissionerError ? error.kind : 'error';
     const unauthorized = kind === 'unauthorized';
     findings.failures.push({
       year,
       week,
-      // A rejected token fails every team the same way, so it is one failure.
-      key: unauthorized ? 'token' : `${subject}:${kind}`,
-      text: `${name}: ${describeError(error)}`,
+      key: unauthorized ? alertKey.token() : keyFor(kind),
+      text: `${name}: ${errorMessage(error)}`,
       unauthorized,
     });
   };
 
   try {
     const [winners, losers] = await Promise.all([
-      getLeagueBracket(league.sleeperLeagueId, 'winners_bracket'),
-      getLeagueBracket(league.sleeperLeagueId, 'losers_bracket'),
+      getLeagueBracket(league.sleeperLeagueId, 'WINNERS'),
+      getLeagueBracket(league.sleeperLeagueId, 'LOSERS'),
     ]);
     const brackets: LeagueBrackets = { WINNERS: winners, LOSERS: losers };
     const { eliminated, advanced } = readPathResults(brackets, rounds);
     const locks = await getRosterLocks(league.id);
 
-    if (undecidedIsLate && hasUndecidedGame(brackets, Math.max(...rounds))) {
+    if (undecidedIsLate && hasUndecidedGame(brackets, latestRound)) {
       findings.undecided.push({
         year,
         week,
-        key: `undecided:${league.id}`,
+        key: alertKey.undecided(league.id),
         league: league.name,
       });
     }
@@ -299,26 +254,41 @@ async function checkLeague({
       }
     }
 
+    const lockAlert = ({
+      rosterId,
+      round,
+    }: Pick<PathResult, 'rosterId' | 'round'>) => ({
+      year,
+      week: weekOf(round),
+      key: alertKey.locked(league.id, rosterId),
+      league: league.name,
+      team: teamName(league, rosterId),
+    });
+    findings.locked.push(...locks.map(lockAlert));
+
     const recorded = new Set(locks.map(lock => lock.rosterId));
     for (const team of eliminated) {
       if (recorded.has(team.rosterId)) continue;
       const name = teamName(league, team.rosterId);
       try {
         if (await lockTeam(league, team)) {
-          findings.locked.push({ league: league.name, team: name });
+          findings.lockedCount++;
+          findings.locked.push(lockAlert(team));
         } else {
           findings.alreadyLocked++;
+          // Not this job's lock, so there is nothing to announce.
+          await recordRosterLockAlerts([lockAlert(team)]);
         }
       } catch (error) {
         fail(
-          `team:${league.id}:${team.rosterId}`,
+          kind => alertKey.team(league.id, team.rosterId, kind),
           `${league.name}, ${name}`,
           error,
         );
       }
     }
   } catch (error) {
-    fail(`league:${league.id}`, league.name, error);
+    fail(kind => alertKey.league(league.id, kind), league.name, error);
   }
 }
 
@@ -361,17 +331,17 @@ async function postAlerts(findings: Findings): Promise<string[]> {
       if (result.status === 'skipped') console.warn(result.reason);
       return result.status === 'posted';
     } catch (error) {
-      warnings.push(`Admin alert failed: ${describeError(error)}`);
+      warnings.push(`Admin alert failed: ${errorMessage(error)}`);
       return false;
     }
   };
 
-  if (findings.locked.length > 0) {
-    await post(
-      `**Rosters locked** for eliminated teams:\n${listByLeague(
-        findings.locked,
-      )}`,
+  const locked = await withoutAlertedRosterLocks(findings.locked);
+  if (locked.length > 0) {
+    const posted = await post(
+      `**Rosters locked** for eliminated teams:\n${listByLeague(locked)}`,
     );
+    if (posted) await recordRosterLockAlerts(locked);
   }
 
   const { backInContention } = findings;
@@ -424,13 +394,4 @@ function listByLeague(teams: LeagueTeam[]) {
   return [...byLeague]
     .map(([league, names]) => `- ${league}: ${names.join(', ')}`)
     .join('\n');
-}
-
-function describeError(error: unknown) {
-  if (error instanceof ZodError) return 'Sleeper sent an unexpected answer';
-  // Its own message holds the whole request and response.
-  if (error instanceof ClientError) {
-    return `Sleeper's scores request failed (HTTP ${error.response.status})`;
-  }
-  return error instanceof Error ? error.message : 'Unknown error';
 }

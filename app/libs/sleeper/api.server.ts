@@ -23,7 +23,7 @@ import {
   sleeperUserJson,
   type SleeperGraphqlNflGames,
 } from './schemas';
-import { sleeperBracketJson } from '~/libs/bracket';
+import { sleeperBracketJson, type BracketKind } from '~/libs/bracket';
 import { graphQLClient } from '~/services/sleeperGraphql.server';
 
 /**
@@ -75,10 +75,10 @@ export const getRosterSettings = (sleeperLeagueId: string) =>
 /** One postseason bracket, or null before Sleeper has generated it. */
 export const getLeagueBracket = (
   sleeperLeagueId: string,
-  bracket: 'winners_bracket' | 'losers_bracket',
+  bracket: BracketKind,
 ) =>
   sleeperFetch(
-    `/v1/league/${sleeperLeagueId}/${bracket}`,
+    `/v1/league/${sleeperLeagueId}/${bracket.toLowerCase()}_bracket`,
     sleeperBracketJson.nullable(),
   );
 
