@@ -219,7 +219,9 @@ export async function syncNflGameWeek(
     await removeGamesSleeperNoLongerLists(year, weeks, games);
   }
 
-  return true;
+  // What Sleeper listed, so a caller can tell a game it dropped from one
+  // still to be played. Empty when Sleeper answered with nothing.
+  return { listedGameIds: new Set(games.map(game => game.game_id)) };
 }
 
 /**
@@ -296,7 +298,7 @@ async function removeGamesSleeperNoLongerLists(
  * is not deleted, since that would delete the legs with it; an admin settles
  * them.
  */
-async function moveParlayLinesToRealGames(
+export async function moveParlayLinesToRealGames(
   year: number,
   staleGameIds: string[],
 ) {

@@ -84,6 +84,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       autoManaged: false,
       openAlertedAt: null,
       scoreAlertedAt: null,
+      openAttempts: 0,
+      bracketAlertedAt: null,
     });
 
     return typedjson({ message: `${weekLabel(newWeek)} has been created` });

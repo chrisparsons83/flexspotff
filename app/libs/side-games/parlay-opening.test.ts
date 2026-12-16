@@ -1,4 +1,7 @@
-import { parlayChallengeOpener } from './parlay-opening.server';
+import {
+  parlayChallengeOpener,
+  playoffBracketDueAt,
+} from './parlay-opening.server';
 import { describe, expect, it, vi } from 'vitest';
 import * as nflGameModel from '~/models/nflgame.server';
 import * as parlayWeekModel from '~/models/parlayweek.server';
@@ -25,5 +28,26 @@ describe('parlayChallengeOpener before launch', () => {
     ).not.toHaveBeenCalled();
     expect(nflGameModel.getWeekNflGames).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('playoffBracketDueAt', () => {
+  it('is 8am Eastern on the Wednesday after the round before', () => {
+    // Week 18 ends Sunday 10 January 2027, 4:25pm Eastern.
+    expect(playoffBracketDueAt(new Date('2027-01-10T21:25:00Z'))).toEqual(
+      new Date('2027-01-13T13:00:00Z'),
+    );
+    // The Wild Card ends on Monday night, 8:15pm Eastern on the 18th; the
+    // alert waits for Wednesday all the same.
+    expect(playoffBracketDueAt(new Date('2027-01-19T01:15:00Z'))).toEqual(
+      new Date('2027-01-20T13:00:00Z'),
+    );
+  });
+
+  it('keeps 8am in daylight time too', () => {
+    // Thursday 1 October 2026, 1pm EDT.
+    expect(playoffBracketDueAt(new Date('2026-10-01T17:00:00Z'))).toEqual(
+      new Date('2026-10-07T12:00:00Z'),
+    );
   });
 });

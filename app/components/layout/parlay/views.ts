@@ -94,7 +94,7 @@ export function gamesView(lines: StoredLine[]): ParlayGameView[] {
   }
   for (const game of games.values()) {
     const sample = lines.find(line => line.nflGameId === game.id)!.nflGame;
-    game.lines = sideOrder(game.lines, sample.awayTeam.name);
+    game.lines = propOrder(sideOrder(game.lines, sample.awayTeam.name));
   }
   return [...games.values()].sort(
     (a, b) => a.kickoff.getTime() - b.kickoff.getTime(),
@@ -116,4 +116,48 @@ function sideOrder(lines: ParlayLineView[], awayTeam: string) {
       side(a) - side(b) ||
       (a.point ?? 0) - (b.point ?? 0),
   );
+}
+
+/** Within a tab, which stat comes first. A stat not listed keeps its place. */
+const STAT_RANK: Record<string, number> = {
+  pass_yds: 0,
+  pass_tds: 1,
+  pass_int: 2,
+  rec_yds: 0,
+  receptions: 1,
+};
+
+/**
+ * Orders each prop tab: Passing by yards, touchdowns, interceptions, and
+ * Receiving by yards then receptions. Within a stat the highest line comes
+ * first, whatever the player's position, read from the bet's main line (or its
+ * lowest alternate when it has only alternates), so a bet's lines stay
+ * together.
+ */
+function propOrder(lines: ParlayLineView[]) {
+  const categories = [...new Set(lines.map(line => line.category))];
+  const groups = [...new Set(lines.map(line => line.group))];
+  const height = new Map<string, number>();
+  for (const group of groups) {
+    const bet = lines.filter(line => line.group === group);
+    const main = bet.filter(line => MARKETS[line.market].shape !== 'ladder');
+    const points = (main.length > 0 ? main : bet).map(line => line.point ?? 0);
+    height.set(group, Math.min(...points));
+  }
+  const rank = (line: ParlayLineView) => [
+    categories.indexOf(line.category),
+    STAT_RANK[MARKETS[line.market].stat] ?? 0,
+    // Only props have a height to sort by; game lines keep their order.
+    line.playerName === null ? 0 : -(height.get(line.group) ?? 0),
+    groups.indexOf(line.group),
+  ];
+  return lines
+    .map((line, index) => ({ line, key: [...rank(line), index] }))
+    .sort((a, b) => {
+      for (let i = 0; i < a.key.length; i++) {
+        if (a.key[i] !== b.key[i]) return a.key[i] - b.key[i];
+      }
+      return 0;
+    })
+    .map(({ line }) => line);
 }

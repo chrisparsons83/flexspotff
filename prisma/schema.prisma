@@ -827,16 +827,22 @@ model ParlayWeek {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  year           Int
-  weekNumber     Int
-  isOpen         Boolean   @default(false)
-  isWeekScored   Boolean   @default(false)
-  autoManaged    Boolean   @default(true)
-  openAlertedAt  DateTime?
+  year             Int
+  weekNumber       Int
+  isOpen           Boolean   @default(false)
+  isWeekScored     Boolean   @default(false)
+  autoManaged      Boolean   @default(true)
+  openAlertedAt    DateTime?
   /// Set once the automation has alerted that the week waits on a line to be
   /// settled by hand, so the Monday-night runs alert only once.
-  scoreAlertedAt DateTime?
-  linesFetchedAt DateTime?
+  scoreAlertedAt   DateTime?
+  /// How many times the automation has asked the Odds API to open the week.
+  /// It stops at a cap, so a fault that repeats cannot spend every credit.
+  openAttempts     Int       @default(0)
+  /// Set once the automation has alerted that Sleeper still lacks part of a
+  /// playoff round, so that alert goes out only once.
+  bracketAlertedAt DateTime?
+  linesFetchedAt   DateTime?
 
   lines   ParlayLine[]
   parlays Parlay[]

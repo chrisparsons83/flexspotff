@@ -33,6 +33,8 @@ const openWeek = {
   autoManaged: false,
   openAlertedAt: null,
   scoreAlertedAt: null,
+  openAttempts: 0,
+  bracketAlertedAt: null,
   linesFetchedAt: new Date('2026-10-06'),
 };
 
@@ -259,6 +261,31 @@ describe('games.parlay-challenge.entries.$id', () => {
     expect(data.message).toBe('Parlay 1 locked at its first kickoff.');
     expect(parlayModel.saveParlay).not.toHaveBeenCalled();
     expect(parlayModel.deleteParlay).not.toHaveBeenCalled();
+  });
+
+  it('clears a parlay, naming the slot so the page can empty its draft', async () => {
+    vi.mocked(parlayModel.getParlaysByUserAndWeek).mockResolvedValue([
+      {
+        id: 'parlay-2',
+        slot: 2,
+        locksAt: thursday.gameStartTime,
+        legs: [{ line: { nflGame: thursday } }],
+      },
+    ] as never);
+
+    const data = (await (
+      await post([
+        ['slot', '2'],
+        ['_action', 'clear'],
+      ])
+    ).json()) as { status?: string; cleared?: number };
+
+    expect(data).toMatchObject({ status: 'success', cleared: 2 });
+    expect(parlayModel.deleteParlay).toHaveBeenCalledWith(
+      member.id,
+      openWeek.id,
+      2,
+    );
   });
 
   it('allows only three parlays a week', async () => {

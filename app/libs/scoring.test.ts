@@ -34,7 +34,9 @@ describe('syncCurrentWeekScores', () => {
       display_week: 3,
     } as never);
     vi.mocked(nflTeamModel.createNflTeams).mockResolvedValue({} as never);
-    vi.mocked(syncs.syncNflGameWeek).mockResolvedValue(true as never);
+    vi.mocked(syncs.syncNflGameWeek).mockResolvedValue({
+      listedGameIds: new Set(),
+    });
     vi.mocked(syncs.syncSleeperWeeklyScores).mockResolvedValue(undefined);
     vi.mocked(d12Sync.syncD12Week).mockResolvedValue([]);
     vi.mocked(guillotineSync.syncActiveGuillotineLeagues).mockResolvedValue([]);

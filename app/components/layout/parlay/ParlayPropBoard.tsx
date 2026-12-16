@@ -209,7 +209,8 @@ function PropRows({
                         <span className='group-data-[state=closed]:hidden'>
                           Hide
                         </span>{' '}
-                        Alternate Lines
+                        {ladder.length} Alternate{' '}
+                        {ladder.length === 1 ? 'Line' : 'Lines'}
                       </span>
                       <ChevronDownIcon
                         aria-hidden

@@ -85,6 +85,9 @@ async function createParlayWeekWithLines(
       isWeekScored: false,
       autoManaged: true,
       openAlertedAt: null,
+      scoreAlertedAt: null,
+      openAttempts: 0,
+      bracketAlertedAt: null,
       linesFetchedAt: lines.length > 0 ? new Date() : null,
       lines: { create: lines },
     },
@@ -167,10 +170,6 @@ export async function openParlayWeekWithLines(
   return writeParlayWeekLines(parlayWeek, lines, scope, { open: true });
 }
 
-/**
- * Records that the first failed open for a week has been alerted. Later runs
- * see this and stay quiet; opening the week clears it.
- */
 /** Records that the week's waiting-on-an-admin alert went out. */
 export async function markParlayWeekScoreAlerted(
   parlayWeek: ParlayWeek,
@@ -182,6 +181,10 @@ export async function markParlayWeekScoreAlerted(
   });
 }
 
+/**
+ * Records that the automation's failed-open alert for a week went out. Later
+ * runs see this and stay quiet; opening the week clears it.
+ */
 export async function markParlayWeekOpenAlerted(
   parlayWeek: ParlayWeek,
   alertedAt = new Date(),
@@ -189,5 +192,27 @@ export async function markParlayWeekOpenAlerted(
   return prisma.parlayWeek.update({
     where: { id: parlayWeek.id },
     data: { openAlertedAt: alertedAt },
+  });
+}
+
+/**
+ * Counts one automatic attempt to open the week. It is written before the
+ * Odds API call, so a run that dies mid-call still uses up its attempt.
+ */
+export async function recordParlayOpenAttempt(parlayWeek: ParlayWeek) {
+  return prisma.parlayWeek.update({
+    where: { id: parlayWeek.id },
+    data: { openAttempts: { increment: 1 } },
+  });
+}
+
+/** Records that the incomplete-bracket alert for a playoff round went out. */
+export async function markParlayWeekBracketAlerted(
+  parlayWeek: ParlayWeek,
+  alertedAt = new Date(),
+) {
+  return prisma.parlayWeek.update({
+    where: { id: parlayWeek.id },
+    data: { bracketAlertedAt: alertedAt },
   });
 }

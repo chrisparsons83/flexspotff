@@ -52,6 +52,8 @@ const mockWeek = {
   autoManaged: true,
   openAlertedAt: null,
   scoreAlertedAt: null,
+  openAttempts: 0,
+  bracketAlertedAt: null,
   linesFetchedAt: null,
 };
 
@@ -117,6 +119,9 @@ describe('admin.parlay-challenge action', () => {
     vi.mocked(parlayLineModel.getParlayLineCoverage).mockResolvedValue([]);
     vi.mocked(playerModel.getPlayersOnNflTeams).mockResolvedValue([]);
     vi.mocked(helpers.areAllNflGamesComplete).mockResolvedValue(false);
+    vi.mocked(syncs.syncNflGameWeek).mockResolvedValue({
+      listedGameIds: new Set(),
+    });
   });
 
   afterEach(() => {
@@ -145,6 +150,8 @@ describe('admin.parlay-challenge action', () => {
       autoManaged: false,
       openAlertedAt: null,
       scoreAlertedAt: null,
+      openAttempts: 0,
+      bracketAlertedAt: null,
     });
   });
 

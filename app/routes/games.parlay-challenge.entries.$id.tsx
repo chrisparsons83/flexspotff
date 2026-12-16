@@ -1,6 +1,6 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from '@remix-run/node';
 import { Form, useNavigation } from '@remix-run/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   typedjson,
   useTypedActionData,
@@ -88,6 +88,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     return typedjson({
       status: 'success' as const,
       message: `Parlay ${slot} has been cleared.`,
+      cleared: slot,
     });
   }
 
@@ -188,6 +189,14 @@ export default function ParlayChallengeEntry() {
   const actionData = useTypedActionData<typeof action>();
   const navigation = useNavigation();
   const [drafts, setDrafts] = useState(slots);
+  // A cleared parlay's draft goes with it; the other slots keep theirs.
+  useEffect(() => {
+    const cleared =
+      actionData && 'cleared' in actionData ? actionData.cleared : null;
+    if (typeof cleared !== 'number') return;
+    const index = cleared - 1;
+    setDrafts(current => current.map((draft, i) => (i === index ? [] : draft)));
+  }, [actionData]);
   const [active, setActive] = useState(0);
   // Games already under way start folded: nothing on them can be picked.
   const [folded, setFolded] = useState(
@@ -212,7 +221,12 @@ export default function ParlayChallengeEntry() {
     );
   }
 
-  const legs = drafts[active];
+  // A locked parlay is what was saved: a draft left over from before the lock
+  // was never saved, so the slip, the bar and the board show the saved legs.
+  const shown = drafts.map((draft, index) =>
+    isLocked(slots[index], now) ? slots[index] : draft,
+  );
+  const legs = shown[active];
   const savedLocked = isLocked(slots[active], now);
   const update = (next: ParlayLegView[]) =>
     setDrafts(current =>
@@ -316,7 +330,7 @@ export default function ParlayChallengeEntry() {
           ))}
           <fieldset disabled={navigation.state !== 'idle'}>
             <ParlaySlip
-              slots={drafts}
+              slots={shown}
               activeSlot={active}
               onSlotChange={setActive}
               onRemove={id => update(legs.filter(leg => leg.id !== id))}

@@ -9,7 +9,7 @@ export default function ParlayChallenge() {
     <>
       <GameHeader
         title='Parlay Challenge'
-        description='Build up to three parlays a week from the lines on offer. A parlay that hits scores its odds; a miss scores nothing, however long it was.'
+        description='Build up to three parlays a week from the lines on offer. A parlay that hits scores its odds; a miss scores nothing.'
         tabs={{ base: '/games/parlay-challenge', history: false }}
       />
       <Outlet />

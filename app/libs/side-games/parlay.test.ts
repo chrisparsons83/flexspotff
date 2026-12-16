@@ -6,7 +6,6 @@ import * as nflGameModel from '~/models/nflgame.server';
 import * as parlayModel from '~/models/parlay.server';
 import * as parlayLineModel from '~/models/parlayline.server';
 import * as parlayWeekModel from '~/models/parlayweek.server';
-import * as helpers from '~/utils/helpers';
 
 vi.mock('~/libs/admin-alerts.server', () => ({
   postAdminAlert: vi.fn(),
@@ -17,7 +16,6 @@ vi.mock('~/models/nflgame.server');
 vi.mock('~/models/parlay.server');
 vi.mock('~/models/parlayline.server');
 vi.mock('~/models/parlayweek.server');
-vi.mock('~/utils/helpers');
 vi.mock('~/db.server', () => ({ prisma: {} }));
 
 const parlayWeek = {
@@ -31,6 +29,8 @@ const parlayWeek = {
   autoManaged: true,
   openAlertedAt: null,
   scoreAlertedAt: null,
+  openAttempts: 0,
+  bracketAlertedAt: null,
   linesFetchedAt: new Date('2026-10-06'),
 };
 
@@ -89,6 +89,14 @@ function givenParlay(...lines: Line[]) {
   ] as never);
 }
 
+// The week's game as stored: played, and still listed by Sleeper.
+const storedGame = {
+  id: 'game-DAL',
+  sleeperGameId: 'sleeper-DAL',
+  status: 'complete',
+  gameStartTime: new Date('2026-10-11T17:00:00Z'),
+};
+
 const gradeOf = () =>
   vi.mocked(parlayModel.updateParlayGrades).mock.calls[0][0][0];
 const lineResults = () =>
@@ -105,10 +113,11 @@ describe('scoreParlayWeek', () => {
     vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
       parlayWeek,
     );
-    vi.mocked(syncs.syncNflGameWeek).mockResolvedValue(true as never);
-    vi.mocked(helpers.areAllNflGamesComplete).mockResolvedValue(true);
+    vi.mocked(syncs.syncNflGameWeek).mockResolvedValue({
+      listedGameIds: new Set([storedGame.sleeperGameId]),
+    });
     vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue([
-      { id: 'game-1' },
+      storedGame,
     ] as never);
     vi.mocked(sleeper.getWeeklyStats).mockResolvedValue({
       '6786': { rec_yd: 112, rec: 8 },
@@ -296,7 +305,9 @@ describe('scoreParlayWeek', () => {
   });
 
   it('hands a week still in play to the admin who pressed Score', async () => {
-    vi.mocked(helpers.areAllNflGamesComplete).mockResolvedValue(false);
+    vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue([
+      { ...storedGame, status: 'in_game' },
+    ] as never);
 
     const result = await scoreParlayWeek(2026, 6, {
       byAdmin: true,
@@ -333,6 +344,79 @@ describe('scoreParlayWeek', () => {
     // The client turns week 19 into Sleeper's postseason week 1.
     expect(sleeper.getWeeklyStats).toHaveBeenCalledWith(2026, 19);
     expect(result.scored).toBe(true);
+  });
+
+  describe('a game Sleeper no longer lists', () => {
+    // Sleeper dropped the Giants game and never reissued it.
+    const droppedGame = {
+      id: 'game-NYG',
+      sleeperGameId: 'sleeper-NYG',
+      status: 'pre_game',
+      gameStartTime: new Date('2026-10-11T17:00:00Z'),
+    };
+    const givenWeek = (games: (typeof storedGame)[], listed: string[]) => {
+      vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue(games as never);
+      vi.mocked(syncs.syncNflGameWeek).mockResolvedValue({
+        listedGameIds: new Set(listed),
+      });
+      const onDropped = {
+        ...gameLine({ id: 'giants-ml', market: 'h2h', point: null }),
+        nflGame: { ...nflGame, id: droppedGame.id, status: 'pre_game' },
+      };
+      const played = { ...gameLine({ id: 'spread' }), nflGame };
+      vi.mocked(parlayLineModel.getPickedParlayLines).mockResolvedValue([
+        played,
+        onDropped,
+      ] as never);
+      vi.mocked(parlayModel.getParlaysByWeek).mockResolvedValue([
+        {
+          id: 'parlay-1',
+          legs: [played, onDropped].map(line => ({ lineId: line.id, line })),
+        },
+      ] as never);
+    };
+
+    it('scores the week, voiding the legs on that game', async () => {
+      givenWeek([storedGame, droppedGame], [storedGame.sleeperGameId]);
+
+      const result = await scoreParlayWeek(2026, 6);
+
+      expect(result.scored).toBe(true);
+      // A reissued game of the same teams would take the lines first.
+      expect(syncs.moveParlayLinesToRealGames).toHaveBeenCalledWith(2026, [
+        droppedGame.id,
+      ]);
+      expect(lineResults()).toEqual({ spread: 'WON', 'giants-ml': 'VOID' });
+      expect(gradeOf()).toMatchObject({ result: 'WON' });
+    });
+
+    it('waits until a day past its kickoff, in case Sleeper only missed it once', async () => {
+      givenWeek(
+        [
+          storedGame,
+          { ...droppedGame, gameStartTime: new Date(Date.now() - 3600_000) },
+        ],
+        [storedGame.sleeperGameId],
+      );
+
+      const result = await scoreParlayWeek(2026, 6);
+
+      expect(result.scored).toBe(false);
+      expect(syncs.moveParlayLinesToRealGames).not.toHaveBeenCalled();
+      expect(parlayLineModel.updateParlayLineResults).not.toHaveBeenCalled();
+    });
+
+    it('drops nothing when Sleeper answers with no games at all', async () => {
+      givenWeek([storedGame, droppedGame], []);
+
+      const result = await scoreParlayWeek(2026, 6);
+
+      expect(result).toEqual({
+        scored: false,
+        message: 'Not all games have been completed, scoring cannot proceed',
+      });
+      expect(parlayLineModel.updateParlayLineResults).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses a week with no games rather than reading it as complete', async () => {

@@ -1,7 +1,10 @@
 import { dfsSurvivorScorer } from './dfs-survivor.server';
 import { locksChallengeOpener } from './locks-opening.server';
 import { locksChallengeScorer } from './locks.server';
-import { parlayChallengeOpener } from './parlay-opening.server';
+import {
+  alertIncompleteBracket,
+  parlayChallengeOpener,
+} from './parlay-opening.server';
 import { parlayChallengeScorer } from './parlay.server';
 import { spreadPoolOpener } from './pool-opening.server';
 import { poolScorer } from './pool.server';
@@ -190,7 +193,9 @@ async function openDueWeeks(
  * kicked off is passed over, and the first with a game still to play is the
  * coming one. A round with no games yet stops the search: Sleeper lists its
  * matchups as "TBD" until the round before is over, and those are never
- * stored. None of this calls the Odds API; the opener decides that.
+ * stored. So does a round Sleeper lists only part of; if it is still short by
+ * the Wednesday morning after the round before, one admin alert goes out.
+ * None of this calls the Odds API; the opener decides that.
  */
 async function openPlayoffWeek(
   year: number,
@@ -205,8 +210,13 @@ async function openPlayoffWeek(
   ) {
     await syncNflGameWeek(year, [week]);
     const games = await getWeekNflGames(year, week);
-    if (games.length === 0) return;
-    if (games.every(game => game.gameStartTime <= now)) continue;
+    if (games.length > 0 && games.every(game => game.gameStartTime <= now)) {
+      continue;
+    }
+    if (games.length < (PLAYOFF_GAMES[week] ?? 1)) {
+      await alertShortRound(year, week, games.length, now, report);
+      return;
+    }
 
     await runOpeners(
       [parlayChallengeOpener],
@@ -224,6 +234,21 @@ async function openPlayoffWeek(
  * Runs each opener on one week. A game that throws is reported without
  * stopping the others, mirroring scoring.
  */
+async function alertShortRound(
+  year: number,
+  week: number,
+  storedGames: number,
+  now: Date,
+  report: SideGameSyncReport,
+) {
+  try {
+    const outcome = await alertIncompleteBracket(year, week, storedGames, now);
+    if (outcome.warning) report.warnings.push(outcome.warning);
+  } catch (error) {
+    report.errors.push(`Parlay Challenge week ${week}: ${errorMessage(error)}`);
+  }
+}
+
 async function runOpeners(
   openers: SideGameOpener[],
   year: number,

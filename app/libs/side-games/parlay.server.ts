@@ -5,7 +5,10 @@ import { isMarketKey } from '~/libs/parlay/markets';
 import { gradeParlay } from '~/libs/parlay/odds';
 import { settleGameLine, settleProp } from '~/libs/parlay/settle';
 import { getWeeklyStats } from '~/libs/sleeper/api.server';
-import { syncNflGameWeek } from '~/libs/syncs.server';
+import {
+  moveParlayLinesToRealGames,
+  syncNflGameWeek,
+} from '~/libs/syncs.server';
 import { getWeekNflGames } from '~/models/nflgame.server';
 import { getParlaysByWeek, updateParlayGrades } from '~/models/parlay.server';
 import {
@@ -18,7 +21,6 @@ import {
   markParlayWeekScoreAlerted,
   updateParlayWeek,
 } from '~/models/parlayweek.server';
-import { areAllNflGamesComplete } from '~/utils/helpers';
 import { SUPER_BOWL_WEEK } from '~/utils/nfl-weeks';
 
 type ScoreParlayWeekResult = {
@@ -70,17 +72,30 @@ export async function scoreParlayWeek(
     };
   }
 
-  await syncNflGameWeek(year, [weekNumber], { removeStaleGames });
+  const { listedGameIds } = await syncNflGameWeek(year, [weekNumber], {
+    removeStaleGames,
+  });
 
   // An empty slate would read as complete, with every prop void.
-  if ((await getWeekNflGames(year, weekNumber)).length === 0) {
+  let games = await getWeekNflGames(year, weekNumber);
+  if (games.length === 0) {
     return {
       scored: false,
       message: 'No NFL games are stored for this week, scoring cannot proceed',
     };
   }
 
-  const allGamesCompleted = await areAllNflGamesComplete(year, weekNumber);
+  // A game Sleeper dropped never completes, so it would hold the week open for
+  // good. Its lines follow a reissued game of the same teams if there is one,
+  // and otherwise void, since the game is not complete.
+  const dropped = droppedGameIds(games, listedGameIds, new Date());
+  if (dropped.size > 0) {
+    await moveParlayLinesToRealGames(year, [...dropped]);
+    games = await getWeekNflGames(year, weekNumber);
+  }
+  const allGamesCompleted = games.every(
+    game => dropped.has(game.id) || game.status === 'complete',
+  );
   if (!allGamesCompleted) {
     // An admin pressing Score on an incomplete week takes it over even though
     // scoring cannot proceed, so the automation cannot score it later.
@@ -173,9 +188,36 @@ export async function scoreParlayWeek(
   return { scored: true, message: `Week has been scored: ${detail}`, detail };
 }
 
+/** How long past kickoff a game Sleeper no longer lists counts as dropped. */
+const DROPPED_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The stored games Sleeper no longer lists. An empty answer is more likely a
+ * Sleeper hiccup than a week with no games, so it drops nothing; and a game
+ * only counts once a day past its kickoff, so a game missing from one answer
+ * does not void real bets.
+ */
+export function droppedGameIds(
+  games: { id: string; sleeperGameId: string; gameStartTime: Date }[],
+  listedGameIds: Set<string>,
+  now: Date,
+): Set<string> {
+  if (listedGameIds.size === 0) return new Set();
+  return new Set(
+    games
+      .filter(
+        game =>
+          !listedGameIds.has(game.sleeperGameId) &&
+          now.getTime() - game.gameStartTime.getTime() >= DROPPED_AFTER_MS,
+      )
+      .map(game => game.id),
+  );
+}
+
 function settleLine(line: PickedLine, stats: SleeperStats): ParlayLegResult {
   if (!isMarketKey(line.market)) return 'PENDING';
-  // Moved out of the week since the bet was made, so it has no score here.
+  // Moved out of the week since the bet was made, or dropped by Sleeper, so
+  // it has no score here.
   if (line.nflGame.status !== 'complete') return 'VOID';
   const bet = {
     market: line.market,

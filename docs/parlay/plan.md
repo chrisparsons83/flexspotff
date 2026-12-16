@@ -258,9 +258,11 @@ opens.
 
 As built, credits are spent in three places only:
 
-- **The Tuesday opener**, once, for the whole board.
-- **No retries.** One attempt per week, ever, so a fault cannot spend the
-  month's credits by repeating every six hours. A week that fails to open is the
+- **The Tuesday opener**, for the whole board.
+- **Capped retries.** At most four attempts per week: the first, then up to
+  three more, one per six-hour run, each asking only for the games and props
+  still missing. The cap means a fault cannot spend the month's credits by
+  repeating every six hours. A week still not open after the last attempt is the
   admin's to finish with the button below.
 - **The admin button.** _Update Lines_ fetches every game still to play, game
   lines and props, and adds what the board lacks. It confirms first with the
@@ -286,26 +288,33 @@ they touch is `parlayAutomationCovers` in `app/libs/parlay/launch.ts`:
   18 is left to an admin, as it is for every side game (ADR 0001).
 
 - **Opening** at 8am Eastern on the Tuesday before the first kickoff, with game
-  lines and props in one Odds API attempt. **There are no retries**: if the call
-  fails, or a game has no lines, the automation saves what it got as a closed,
-  automation-owned week, posts one admin alert saying it will not try again, and
-  leaves the week to an admin (Update Lines, then Open Week). Later runs make no
-  odds call for that week; they only re-post the alert if Discord was down. An
-  admin-owned week is never fetched.
+  lines and props. The week is written as a closed, automation-owned week, and
+  the attempt counted (`openAttempts`), before the Odds API call, so a run that
+  dies mid-call still uses its attempt. If the call fails, or a game has no
+  lines, the week keeps what it got and the next run (six hours on) tries again,
+  asking only for what is missing. After the fourth attempt fails it posts one
+  admin alert saying it will not try again, and leaves the week to an admin
+  (Update Lines, then Open Week). Later runs make no odds call for that week;
+  they only re-post the alert if Discord was down. An admin-owned week is never
+  fetched.
 - **Playoff opening** is for this game alone. `getCurrentNflWeek` stays on 18
   through the playoffs, so the coming round is found from Sleeper: each round
   after week 18 is synced in turn, a round already kicked off is passed over,
   and the first with a game to play is the coming one. A round opens only once
   Sleeper has every one of its games (6, 4, 2, 1); until then its matchups are
   "TBD", never stored, and the run waits with no odds call. A Divisional round
-  set only after Monday night opens on a later run that Tuesday.
-- **Scoring** on Monday night once every game is complete. Game lines settle
-  from the final score, props from Sleeper stats; no Odds API call. Through the
-  playoffs every round is asked, for this game alone; the scorer skips a round
-  that does not exist, is not open, or is scored. A parlay waiting on a line the
-  stats cannot settle (a player whose name matched nobody) keeps the week
-  unscored. An admin settles it on the week's admin page, then presses Score;
-  this should be rare.
+  set only after Monday night opens on a later run that Tuesday. If a round is
+  still short at 8am Eastern on the Wednesday after the round before, one admin
+  alert says so (`bracketAlertedAt`). It makes no odds call and uses no attempt.
+- **Scoring** on Monday night once every game is complete. A game Sleeper no
+  longer lists, a day past its kickoff, does not hold the week: its lines move
+  to a reissued game of the same teams if there is one, and otherwise void. Game
+  lines settle from the final score, props from Sleeper stats; no Odds API call.
+  Through the playoffs every round is asked, for this game alone; the scorer
+  skips a round that does not exist, is not open, or is scored. A parlay waiting
+  on a line the stats cannot settle (a player whose name matched nobody) keeps
+  the week unscored. An admin settles it on the week's admin page, then presses
+  Score; this should be rare.
 - A week that never opened is not scored, since nothing could be entered.
 
 Running past week 17 is an exception to ADR 0001 for this game only: the cap
