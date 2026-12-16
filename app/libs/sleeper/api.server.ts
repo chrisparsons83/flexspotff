@@ -14,6 +14,7 @@ import {
   sleeperNflStateJson,
   sleeperProjectionsJson,
   sleeperRosterOwnersJson,
+  sleeperRosterSettingsJson,
   sleeperRostershipJson,
   sleeperStatsJson,
   sleeperSurvivorRostersJson,
@@ -22,6 +23,7 @@ import {
   sleeperUserJson,
   type SleeperGraphqlNflGames,
 } from './schemas';
+import { sleeperBracketJson } from '~/libs/bracket';
 import { graphQLClient } from '~/services/sleeperGraphql.server';
 
 /**
@@ -61,6 +63,23 @@ export const getSurvivorRosters = (sleeperLeagueId: string) =>
   sleeperFetch(
     `/v1/league/${sleeperLeagueId}/rosters`,
     sleeperSurvivorRostersJson,
+  );
+
+/** The same endpoint again, with every roster setting exactly as Sleeper has it. */
+export const getRosterSettings = (sleeperLeagueId: string) =>
+  sleeperFetch(
+    `/v1/league/${sleeperLeagueId}/rosters`,
+    sleeperRosterSettingsJson,
+  );
+
+/** One postseason bracket, or null before Sleeper has generated it. */
+export const getLeagueBracket = (
+  sleeperLeagueId: string,
+  bracket: 'winners_bracket' | 'losers_bracket',
+) =>
+  sleeperFetch(
+    `/v1/league/${sleeperLeagueId}/${bracket}`,
+    sleeperBracketJson.nullable(),
   );
 
 export const getLeagueUsers = (sleeperLeagueId: string) =>
