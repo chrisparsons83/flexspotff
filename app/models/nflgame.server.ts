@@ -158,6 +158,8 @@ export async function deleteUnreferencedNflGames(ids: NFLGame['id'][]) {
       locksGame: null,
       QBStreamingWeekOption: { none: {} },
       dfsSurvivorEntries: { none: {} },
+      // Deleting a game cascades to its parlay lines and every leg on them.
+      parlayLines: { none: {} },
     },
   });
 }

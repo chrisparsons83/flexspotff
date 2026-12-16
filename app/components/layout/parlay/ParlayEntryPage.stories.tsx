@@ -72,6 +72,8 @@ function EntryPage({ initial }: { initial: ParlayLegView[][] }) {
               activeSlot={active}
               onSlotChange={setActive}
               onRemove={id => update(legs.filter(l => l.id !== id))}
+              locked={false}
+              saved={false}
               now={BEFORE_KICKOFF}
             />
           </div>

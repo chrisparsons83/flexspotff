@@ -86,7 +86,7 @@ export default function ParlayChallengeOverview() {
         week={week?.number ?? null}
         status={week?.status ?? ''}
         entryHref={week?.canEnter ? `entries/${week.id}` : undefined}
-        entryLabel='Your parlays'
+        entryLabel='Your Parlays'
         weekLabel={weekLabel}
         entry={entry ?? undefined}
         standingsHref={

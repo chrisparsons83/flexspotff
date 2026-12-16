@@ -8,6 +8,9 @@ import * as parlayLineModel from '~/models/parlayline.server';
 import * as parlayWeekModel from '~/models/parlayweek.server';
 import * as helpers from '~/utils/helpers';
 
+vi.mock('~/libs/admin-alerts.server', () => ({
+  postAdminAlert: vi.fn(),
+}));
 vi.mock('~/libs/sleeper/api.server');
 vi.mock('~/libs/syncs.server');
 vi.mock('~/models/nflgame.server');
@@ -27,6 +30,7 @@ const parlayWeek = {
   isWeekScored: false,
   autoManaged: true,
   openAlertedAt: null,
+  scoreAlertedAt: null,
   linesFetchedAt: new Date('2026-10-06'),
 };
 
@@ -37,6 +41,7 @@ const nflGame = {
   awayTeam: { name: 'Tampa Bay Buccaneers' },
   homeTeamScore: 27,
   awayTeamScore: 17,
+  status: 'complete',
 };
 
 type Line = {
@@ -150,6 +155,40 @@ describe('scoreParlayWeek', () => {
     expect(grade.decimalOdds).toBeCloseTo((1 + 100 / 110) * 1.25, 5);
   });
 
+  it('refuses to score when Sleeper returns no stats, rather than void every prop', async () => {
+    vi.mocked(sleeper.getWeeklyStats).mockResolvedValue({} as never);
+    givenParlay(gameLine({ id: 'spread' }), prop({ id: 'lamb-over' }));
+
+    const result = await scoreParlayWeek(2026, 6);
+
+    expect(result).toEqual({
+      scored: false,
+      message:
+        'Sleeper returned no stats for this week, scoring cannot proceed',
+    });
+    expect(parlayLineModel.updateParlayLineResults).not.toHaveBeenCalled();
+  });
+
+  it('voids the legs on a game moved out of the week', async () => {
+    const postponed = { ...nflGame, status: 'pre_game' };
+    vi.mocked(parlayLineModel.getPickedParlayLines).mockResolvedValue([
+      {
+        ...gameLine({
+          id: 'moved',
+          market: 'totals',
+          selection: 'Under',
+          point: 44.5,
+        }),
+        nflGame: postponed,
+      },
+    ] as never);
+    vi.mocked(parlayModel.getParlaysByWeek).mockResolvedValue([]);
+
+    await scoreParlayWeek(2026, 6);
+
+    expect(lineResults().moved).toBe('VOID');
+  });
+
   it('drops a pushed leg, as DraftKings does', async () => {
     givenParlay(
       gameLine({ id: 'push', point: -10 }),
@@ -179,6 +218,7 @@ describe('scoreParlayWeek', () => {
     expect(result).toEqual({
       scored: false,
       message: '1 parlay is waiting on 1 line to be settled by hand',
+      needsAdmin: true,
     });
     expect(parlayWeekModel.updateParlayWeek).not.toHaveBeenCalled();
   });

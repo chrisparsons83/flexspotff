@@ -11,6 +11,7 @@ import { EmptyState } from '~/components/ui/empty-state';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { formatAmerican } from '~/libs/parlay/odds';
+import { weekLabel } from '~/libs/parlay/standings';
 import {
   getPickedParlayLines,
   updateParlayLineResults,
@@ -20,6 +21,13 @@ import { authenticator, requireAdmin } from '~/services/auth.server';
 
 const HAND_RESULTS = ['WON', 'LOST', 'PUSH', 'VOID'] as const;
 type HandResult = (typeof HAND_RESULTS)[number];
+const RESULT_LABEL: Record<string, string> = {
+  PENDING: 'Pending',
+  WON: 'Won',
+  LOST: 'Lost',
+  PUSH: 'Push',
+  VOID: 'Void',
+};
 const isHandResult = (value: unknown): value is HandResult =>
   HAND_RESULTS.includes(value as HandResult);
 
@@ -72,48 +80,54 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 
   return typedjson({
     parlayWeek,
-    pendingLines: lines
-      // Only a finished game's line can be settled; before then every line
-      // is pending and none of them is the admin's to call.
-      .filter(
-        line => line.result === 'PENDING' && line.nflGame.status === 'complete',
+    // Only a finished game's line can be settled; before then every line is
+    // pending and none of them is the admin's to call. Settled lines are
+    // listed too, so a misclick or a stat correction can be put right: Score
+    // Week re-grades every parlay from its lines.
+    finishedLines: lines
+      .filter(line => line.nflGame.status === 'complete')
+      .sort(
+        (a, b) =>
+          Number(b.result === 'PENDING') - Number(a.result === 'PENDING'),
       )
       .map(line => ({
         id: line.id,
         game: `${line.nflGame.awayTeam.sleeperId} @ ${line.nflGame.homeTeam.sleeperId}`,
         bet: `${line.groupLabel}: ${line.label}`,
         price: formatAmerican(line.priceAmerican),
+        result: line.result,
       })),
     pickedLines: lines.length,
   });
 };
 
 export default function AdminParlayChallengeWeek() {
-  const { parlayWeek, pendingLines, pickedLines } =
+  const { parlayWeek, finishedLines, pickedLines } =
     useTypedLoaderData<typeof loader>();
   const actionData = useTypedActionData<typeof action>();
   const navigation = useNavigation();
 
   return (
     <Section
-      title={`Parlay Challenge Week ${parlayWeek.weekNumber}`}
-      description={`${pickedLines} lines are on members' parlays. Lines the stats cannot settle wait here once their games are over.`}
+      title={`Parlay Challenge ${weekLabel(parlayWeek.weekNumber)}`}
+      description={`${pickedLines} lines are on members' parlays. Once a game is over its lines are listed here: settle those the stats could not, or correct a result, then score the week again.`}
     >
       {actionData?.message && (
         <Alert message={actionData.message} className='mb-6' />
       )}
-      {pendingLines.length === 0 ? (
+      {finishedLines.length === 0 ? (
         <EmptyState title='Nothing to settle' />
       ) : (
         <Table
-          headers={['Game', 'Bet', 'Price', 'Settle']}
-          primaryColumns={[3]}
+          headers={['Game', 'Bet', 'Price', 'Result', 'Settle']}
+          primaryColumns={[4]}
         >
-          {pendingLines.map(line => (
+          {finishedLines.map(line => (
             <tr key={line.id}>
               <td>{line.game}</td>
               <td>{line.bet}</td>
               <td>{line.price}</td>
+              <td>{RESULT_LABEL[line.result]}</td>
               <td>
                 <Form method='POST' className='flex flex-wrap gap-2'>
                   <input type='hidden' name='lineId' value={line.id} />
@@ -123,10 +137,11 @@ export default function AdminParlayChallengeWeek() {
                       type='submit'
                       name='result'
                       value={result}
-                      variant='secondary'
+                      variant={line.result === result ? 'primary' : 'secondary'}
+                      aria-pressed={line.result === result}
                       disabled={navigation.state !== 'idle'}
                     >
-                      {result.charAt(0) + result.slice(1).toLowerCase()}
+                      {RESULT_LABEL[result]}
                     </Button>
                   ))}
                 </Form>

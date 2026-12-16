@@ -71,6 +71,35 @@ describe('slipProblem', () => {
     ).toMatch(/kicked off/);
   });
 
+  it('refuses a player’s Anytime TD on top of his First TD', () => {
+    const scorer = (id: string, market: string, playerName: string) => ({
+      ...line(id, `${id}-group`),
+      market,
+      playerName,
+    });
+    expect(
+      slipProblem(
+        [
+          scorer('first', 'player_1st_td', 'Cade Otton'),
+          scorer('anytime', 'player_anytime_td', 'Cade Otton'),
+          line('c', 'g3'),
+        ],
+        before,
+      ),
+    ).toMatch(/first touchdown scorer/);
+    // Another player's Anytime TD is a fair bet.
+    expect(
+      slipProblem(
+        [
+          scorer('first', 'player_1st_td', 'Cade Otton'),
+          scorer('anytime', 'player_anytime_td', 'Mike Evans'),
+          line('c', 'g3'),
+        ],
+        before,
+      ),
+    ).toBeNull();
+  });
+
   it('passes a parlay ready to save', () => {
     expect(
       slipProblem([line('a', 'g1'), line('b', 'g2'), line('c', 'g3')], before),

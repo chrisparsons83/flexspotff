@@ -48,13 +48,16 @@ export function automationLeavesWeekAlone(
 /**
  * Whether the coming week is due to open: inside the automated range, before
  * its first kickoff, and past 8am Eastern on the Tuesday before that kickoff.
+ * A game with its own range, as the Parlay Challenge's playoffs, checks it
+ * itself and passes `inRange`.
  */
 export function sideGameWeekIsDue(
   week: number,
   firstGameStart: Date,
   now: Date,
+  inRange = week <= LAST_AUTOMATED_WEEK,
 ): boolean {
-  if (week > LAST_AUTOMATED_WEEK) return false;
+  if (!inRange) return false;
   if (firstGameStart <= now) return false;
   return now >= sideGameWeekOpensAt(firstGameStart);
 }

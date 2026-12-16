@@ -101,16 +101,16 @@ function propStat(market: MarketKey, stats: SleeperStatLine): number | null {
 }
 
 /**
- * A player prop from the player's stats for the week. A player with no
- * Sleeper line did not play, and the leg is void, as DraftKings settles it.
- * A market the stats cannot settle stays pending for an admin.
+ * A player prop from the player's stats for the week. A player who did not
+ * play, either with no Sleeper line or listed for the game and never on the
+ * field, voids the leg, as DraftKings settles it. A market the stats cannot
+ * settle stays pending for an admin.
  */
 export function settleProp(
   line: SettleableLine,
   stats: SleeperStatLine | undefined,
 ): ParlayLegResult {
-  if (!MARKETS[line.market].autoSettled) return 'PENDING';
-  if (!stats) return 'VOID';
+  if (!stats || (stats.gms_active && !stats.gp)) return 'VOID';
   const value = propStat(line.market, stats);
   if (value === null) return 'PENDING';
   if (line.selection === 'Yes') return value >= 1 ? 'WON' : 'LOST';

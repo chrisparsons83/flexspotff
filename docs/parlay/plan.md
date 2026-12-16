@@ -15,21 +15,21 @@ TypeScript client in `app/libs/parlay/` and is not kept in the repo; see
 
 Agreed on 15 December 2026.
 
-| Question                   | Decision                                                                                                                                 |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Parlays per week           | 3, each in its own slot. Super Bowl week (week 22) allows 1                                                                              |
-| What a parlay scores       | Its odds if every leg wins, nothing if any leg loses                                                                                     |
-| Ranking                    | Each hit is its own row, longest odds first, so one member can hold several places. Equal odds share a rank; the earlier week goes first |
-| Regular season vs playoffs | Two boards. The overview shows the current one; Full standings has a Regular Season or Playoffs box beside Week and Season               |
-| Legs                       | At least 3, at most 15. The cap may go later                                                                                             |
-| Locking                    | A parlay locks at the kickoff of its earliest leg and then cannot be edited. New parlays can be built until the week's last game locks   |
-| Odds                       | Fixed at the price shown when the parlay is saved. Legs from one game are priced as a same-game parlay (see below)                       |
-| Push or void leg           | Drops out; the parlay is paid at the odds of the legs left. All legs out: the parlay is void and scores nothing                          |
-| Opposite sides             | A parlay holds one line per group, and backs only one team in each game                                                                  |
-| Visibility                 | Others see a parlay once it locks; the week page counts those still hidden                                                               |
-| Missed weeks               | No penalty, and no extra parlays later to make up for them                                                                               |
-| Hand settling              | None. Every market settles from the final score or Sleeper stats                                                                         |
-| Bookmaker                  | DraftKings, as the Spread Pool uses                                                                                                      |
+| Question                   | Decision                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parlays per week           | 3, each in its own slot. Super Bowl week (week 22) allows 1                                                                                             |
+| What a parlay scores       | Its odds if every leg wins, nothing if any leg loses                                                                                                    |
+| Ranking                    | Each hit is its own row, longest odds first, so one member can hold several places. Equal odds share a rank; the earlier week goes first                |
+| Regular season vs playoffs | Two boards. The overview shows the current one; Full standings has a Regular Season or Playoffs box beside Week and Season                              |
+| Legs                       | At least 3, at most 15. The cap may go later                                                                                                            |
+| Locking                    | A parlay locks at the kickoff of its earliest leg and then cannot be edited. New parlays can be built until the week's last game locks                  |
+| Odds                       | Fixed at the price shown when the parlay is saved. Legs from one game are priced as a same-game parlay (see below)                                      |
+| Push or void leg           | Drops out; the parlay is paid at the odds of the legs left. All legs out: the parlay is void and scores nothing                                         |
+| Opposite sides             | A parlay holds one line per group. Both teams of a game can be on it unless the legs cannot both win: one team's moneyline with the other giving points |
+| Visibility                 | Others see a parlay once it locks; the week page counts those still hidden                                                                              |
+| Missed weeks               | No penalty, and no extra parlays later to make up for them                                                                                              |
+| Hand settling              | None. Every market settles from the final score or Sleeper stats                                                                                        |
+| Bookmaker                  | DraftKings, as the Spread Pool uses                                                                                                                     |
 
 The playoffs may be dropped after the soft launch; they are only weeks 19 to 22,
 so dropping them is not a migration.
@@ -111,9 +111,8 @@ As built, it differs from the first proposal in two ways:
 
 - **No phase column.** A week is a year and a week number, like every other
   game. Playoff rounds continue the numbering: weeks 19 to 22 are Wild Card to
-  the Super Bowl. That keeps them outside the automation's weeks 1 to 17, so the
-  playoffs are admin-run, and a separate playoff leaderboard can still be drawn
-  from weeks over 18.
+  the Super Bowl. The automation runs them for this game alone (see Automation),
+  and a separate playoff leaderboard is drawn from weeks over 18.
 - **Lines store their labels.** `label` ("DAL -8.5") and `groupLabel` ("Spread")
   are written when the line is, so a saved parlay reads the same after the
   week's board has moved on.
@@ -146,7 +145,8 @@ its `post` weeks 1 to 4; `app/utils/nfl-weeks.ts` translates at the API boundary
   postseason changes nothing for them.
 - No schema change: the week number says regular season or postseason.
 
-Running a playoff week, by hand on the admin page:
+The automation opens and scores each round (see Automation). When it cannot, or
+to run a round by hand on the admin page:
 
 1. **Create Week** with the round picked (the first week still to play is the
    default).
@@ -259,16 +259,16 @@ opens.
 As built, credits are spent in three places only:
 
 - **The Tuesday opener**, once, for the whole board.
-- **Its retries**, every six hours while a week waits on DraftKings. A retry
-  asks only for the props the week does not have yet, so it costs 12 credits for
-  each game still without props, plus 3 when the stored game lines are stale or
-  missing a game.
-- **The admin button.** _Update Lines_ re-prices every game still to play, game
+- **No retries.** One attempt per week, ever, so a fault cannot spend the
+  month's credits by repeating every six hours. A week that fails to open is the
+  admin's to finish with the button below.
+- **The admin button.** _Update Lines_ fetches every game still to play, game
   lines and props, and adds what the board lacks. It confirms first with the
   week's estimate (3 credits plus about 12 a game) and reports what it spent,
-  what is left, and why any game's props failed. A moved price updates its line
-  in place, re-pricing the unscored parlays on it. It does not call the API for
-  a week whose games have all kicked off, and such a week cannot be created.
+  what is left, and why any game's props failed. A moved price is withdrawn and
+  added as a new line, so saved parlays keep the odds they were saved at. It
+  does not call the API for a week whose games have all kicked off, and such a
+  week cannot be created.
 
 An open week is never refreshed on its own. The daily refresh first proposed
 here was left out to save credits; add it only if moved lines turn out to
@@ -276,34 +276,40 @@ matter.
 
 ## Automation
 
-Built for the regular season. `parlayChallengeOpener` and
-`parlayChallengeScorer` sit in the `OPENING_GAMES` and `SCORING_GAMES` lists of
-`app/libs/side-games/sync.server.ts`:
+`parlayChallengeOpener` and `parlayChallengeScorer` sit in the `OPENING_GAMES`
+and `SCORING_GAMES` lists of `app/libs/side-games/sync.server.ts`. Which weeks
+they touch is `parlayAutomationCovers` in `app/libs/parlay/launch.ts`:
 
-- **Opening** at 8am Eastern on the Tuesday before the first kickoff, once every
-  game still to play has game lines. Until then a closed, automation-owned week
-  holds the partial board, with one alert and quiet retries, as the Spread Pool
-  does. An admin-owned week is never fetched.
+- **2026:** the playoffs only, weeks 19 to 22. The game launches at Wild Card,
+  so no 2026 regular-season week is ever created on its own.
+- **From 2027:** weeks 1 to 17, as the other side games, and the playoffs. Week
+  18 is left to an admin, as it is for every side game (ADR 0001).
+
+- **Opening** at 8am Eastern on the Tuesday before the first kickoff, with game
+  lines and props in one Odds API attempt. **There are no retries**: if the call
+  fails, or a game has no lines, the automation saves what it got as a closed,
+  automation-owned week, posts one admin alert saying it will not try again, and
+  leaves the week to an admin (Update Lines, then Open Week). Later runs make no
+  odds call for that week; they only re-post the alert if Discord was down. An
+  admin-owned week is never fetched.
+- **Playoff opening** is for this game alone. `getCurrentNflWeek` stays on 18
+  through the playoffs, so the coming round is found from Sleeper: each round
+  after week 18 is synced in turn, a round already kicked off is passed over,
+  and the first with a game to play is the coming one. A round opens only once
+  Sleeper has every one of its games (6, 4, 2, 1); until then its matchups are
+  "TBD", never stored, and the run waits with no odds call. A Divisional round
+  set only after Monday night opens on a later run that Tuesday.
 - **Scoring** on Monday night once every game is complete. Game lines settle
-  from the final score, props from Sleeper stats. A parlay waiting on a line the
+  from the final score, props from Sleeper stats; no Odds API call. Through the
+  playoffs every round is asked, for this game alone; the scorer skips a round
+  that does not exist, is not open, or is scored. A parlay waiting on a line the
   stats cannot settle (a player whose name matched nobody) keeps the week
   unscored. An admin settles it on the week's admin page, then presses Score;
   this should be rare.
 - A week that never opened is not scored, since nothing could be entered.
-- Playoff weeks are admin-run (see Playoff games); the automation stops at
-  week 17.
 
-The weekly side game automation (ADR 0001) covers weeks 1 to 17 and never runs
-week 18. This game launches in the postseason, so it needs one of:
-
-- **Admin-run for the 2026 playoffs**, with the automation added for 2027. The
-  least risk for a launch a few weeks out. _Recommended._
-- **Its own schedule** covering week 18 and the postseason, recorded as an
-  exception to ADR 0001.
-
-_This contradicts ADR 0001's week 17 cap if the game is automated through the
-postseason; worth reopening for this game only, since the cap exists to match
-the fantasy season and this game does not follow it._
+Running past week 17 is an exception to ADR 0001 for this game only: the cap
+exists to match the fantasy season, and this game does not follow it.
 
 ## Open questions
 
@@ -311,13 +317,3 @@ All eight first-round questions are answered in [Decisions](#decisions). Left:
 
 1. When a saved parlay is refused because a price moved, the slip does not say
    which leg moved.
-
-## Glossary terms to add
-
-Once agreed, for `GLOSSARY.md`:
-
-- **Parlay**: up to three a week per member (one in Super Bowl week), of 3 to 15
-  legs, scoring its odds if every leg wins.
-- **Leg**: one line on a parlay.
-- **Line**: a bet on offer for the week at one price.
-- **Hit** (of a parlay): every leg won, or pushed with at least one won.

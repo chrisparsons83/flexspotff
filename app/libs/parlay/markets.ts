@@ -37,12 +37,24 @@ type MarketDefinition = {
    * the 100+ alternate are one bet at two prices.
    */
   stat: string;
-  /**
-   * Whether the stats the site already syncs can settle it. One that cannot
-   * is settled by an admin, or left off the board.
-   */
-  autoSettled: boolean;
 };
+
+/**
+ * Lines left off the board, because no stats can settle them for certain:
+ * - "No Touchdown" in the first scorer market is not a player.
+ * - A D/ST to score first: Sleeper's `first_td` is a player's, and a team
+ *   defence's row may not carry it, so a D/ST that scored first could be
+ *   graded as a loss. Its anytime touchdown stays, since `def_td` and
+ *   `def_st_td` settle that.
+ * Checked when lines are fetched, and again when they are shown and saved,
+ * for a board stored before.
+ */
+export const leftOffBoard = (line: {
+  market: string;
+  playerName: string | null;
+}) =>
+  line.playerName === 'No Touchdown' ||
+  (line.market === 'player_1st_td' && !!line.playerName?.endsWith(' D/ST'));
 
 /** Keeps each market's literal key while checking it against the definition. */
 const defineMarkets = <T extends Record<string, MarketDefinition>>(
@@ -55,21 +67,18 @@ export const MARKETS = defineMarkets({
     category: 'game',
     shape: 'sides',
     stat: 'h2h',
-    autoSettled: true,
   },
   spreads: {
     label: 'Spread',
     category: 'game',
     shape: 'sides',
     stat: 'spreads',
-    autoSettled: true,
   },
   totals: {
     label: 'Total',
     category: 'game',
     shape: 'sides',
     stat: 'totals',
-    autoSettled: true,
   },
 
   player_pass_yds: {
@@ -77,21 +86,18 @@ export const MARKETS = defineMarkets({
     category: 'passing',
     shape: 'sides',
     stat: 'pass_yds',
-    autoSettled: true,
   },
   player_pass_tds: {
     label: 'Passing Touchdowns',
     category: 'passing',
     shape: 'sides',
     stat: 'pass_tds',
-    autoSettled: true,
   },
   player_pass_interceptions: {
     label: 'Interceptions Thrown',
     category: 'passing',
     shape: 'sides',
     stat: 'pass_int',
-    autoSettled: true,
   },
 
   player_rush_yds: {
@@ -99,21 +105,18 @@ export const MARKETS = defineMarkets({
     category: 'rushing',
     shape: 'sides',
     stat: 'rush_yds',
-    autoSettled: true,
   },
   player_rush_yds_alternate: {
     label: 'Rushing Yards',
     category: 'rushing',
     shape: 'ladder',
     stat: 'rush_yds',
-    autoSettled: true,
   },
   player_rush_reception_yds: {
     label: 'Rushing + Receiving Yards',
     category: 'scrimmage',
     shape: 'sides',
     stat: 'rush_rec_yds',
-    autoSettled: true,
   },
 
   player_reception_yds: {
@@ -121,21 +124,18 @@ export const MARKETS = defineMarkets({
     category: 'receiving',
     shape: 'sides',
     stat: 'rec_yds',
-    autoSettled: true,
   },
   player_reception_yds_alternate: {
     label: 'Receiving Yards',
     category: 'receiving',
     shape: 'ladder',
     stat: 'rec_yds',
-    autoSettled: true,
   },
   player_receptions: {
     label: 'Receptions',
     category: 'receiving',
     shape: 'sides',
     stat: 'receptions',
-    autoSettled: true,
   },
 
   player_anytime_td: {
@@ -143,14 +143,12 @@ export const MARKETS = defineMarkets({
     category: 'touchdowns',
     shape: 'yes',
     stat: 'tds',
-    autoSettled: true,
   },
   player_tds_over: {
     label: 'Touchdowns',
     category: 'touchdowns',
     shape: 'ladder',
     stat: 'tds',
-    autoSettled: true,
   },
   // Sleeper's weekly stats mark the game's first touchdown scorer.
   player_1st_td: {
@@ -158,7 +156,6 @@ export const MARKETS = defineMarkets({
     category: 'touchdowns',
     shape: 'yes',
     stat: 'first_td',
-    autoSettled: true,
   },
   // A defender's own sacks, from Sleeper's IDP stats, halves included.
   player_sacks: {
@@ -166,14 +163,12 @@ export const MARKETS = defineMarkets({
     category: 'defense',
     shape: 'sides',
     stat: 'sacks',
-    autoSettled: true,
   },
   player_field_goals: {
     label: 'Field Goals Made',
     category: 'kicking',
     shape: 'sides',
     stat: 'fgm',
-    autoSettled: true,
   },
 });
 
@@ -262,6 +257,11 @@ export function offeredLines(
     const definition: MarketDefinition = MARKETS[market.key];
 
     for (const o of market.outcomes) {
+      if (
+        leftOffBoard({ market: market.key, playerName: o.description ?? null })
+      ) {
+        continue;
+      }
       const point = o.point ?? null;
       const player =
         definition.category === 'game' ? null : o.description ?? o.name;

@@ -56,3 +56,28 @@ export async function updateParlayLineResults(
     ),
   );
 }
+
+/** The games among those given that have parlay lines on them. */
+export async function getNflGamesWithParlayLines(gameIds: string[]) {
+  if (gameIds.length === 0) return [];
+  const rows = await prisma.parlayLine.findMany({
+    where: { nflGameId: { in: gameIds } },
+    select: {
+      nflGameId: true,
+      nflGame: { select: { week: true, homeTeamId: true, awayTeamId: true } },
+    },
+    distinct: ['nflGameId'],
+  });
+  return rows.map(row => ({ id: row.nflGameId, ...row.nflGame }));
+}
+
+/** Points every line on one game at another, as when Sleeper reissues it. */
+export async function moveParlayLinesToGame(
+  fromGameId: string,
+  toGameId: string,
+) {
+  return prisma.parlayLine.updateMany({
+    where: { nflGameId: fromGameId },
+    data: { nflGameId: toGameId },
+  });
+}

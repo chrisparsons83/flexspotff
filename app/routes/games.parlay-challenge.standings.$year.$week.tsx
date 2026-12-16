@@ -36,7 +36,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 
   // A parlay is public once its first leg has kicked off: from then on it
   // cannot change, so showing it gives nothing away.
-  const visible = parlays.filter(parlay => parlay.locksAt <= now);
+  // Read from the games' kickoffs as they stand, as the entry page does.
+  const visible = parlays.filter(parlay =>
+    parlay.legs.some(leg => leg.line.nflGame.gameStartTime <= now),
+  );
 
   return typedjson({
     year,

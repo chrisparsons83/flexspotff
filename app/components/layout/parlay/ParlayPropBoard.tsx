@@ -1,6 +1,8 @@
 import LineButton from './LineButton';
 import type { ParlayLineView } from './types';
+import { ChevronDownIcon } from '@radix-ui/react-icons';
 import { useState } from 'react';
+import { Button } from '~/components/ui/button';
 import {
   Collapsible,
   CollapsibleContent,
@@ -56,7 +58,7 @@ export default function ParlayPropBoard({
   );
 
   return (
-    <div className='grid gap-4'>
+    <div className='grid grid-cols-1 gap-4'>
       {present.length > 1 && (
         <SegmentedControl
           label='Props'
@@ -103,41 +105,46 @@ function TouchdownTable({
   lines: ParlayLineView[];
   button: ButtonFor;
 }) {
-  const players = [...new Set(lines.map(line => line.playerName!))];
+  // The database returns lines in no order of its own.
+  const byPrice = [...lines].sort((a, b) => a.priceAmerican - b.priceAmerican);
+  const players = [...new Set(byPrice.map(line => line.playerName!))];
   const columns = TD_COLUMNS.filter(column => lines.some(column.matches));
 
   return (
-    <table className='w-full border-collapse text-sm'>
-      <thead>
-        <tr className='text-muted-foreground'>
-          <th className='py-1 text-left font-normal'>Player</th>
-          {columns.map(column => (
-            <th key={column.label} className='w-16 py-1 font-normal sm:w-20'>
-              {column.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {players.map(player => (
-          <tr key={player} className='border-t border-border'>
-            <th scope='row' className='py-1 pr-2 text-left font-semibold'>
-              {player}
-            </th>
-            {columns.map(column => {
-              const line = lines.find(
-                l => l.playerName === player && column.matches(l),
-              );
-              return (
-                <td key={column.label} className='p-0.5'>
-                  {line && button(line, true)}
-                </td>
-              );
-            })}
+    // Scrolls inside its card on a narrow phone rather than widening the page.
+    <div className='overflow-x-auto'>
+      <table className='w-full border-collapse text-sm'>
+        <thead>
+          <tr className='text-muted-foreground'>
+            <th className='py-1 text-left font-normal'>Player</th>
+            {columns.map(column => (
+              <th key={column.label} className='w-16 py-1 font-normal sm:w-20'>
+                {column.label}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {players.map(player => (
+            <tr key={player} className='border-t border-border'>
+              <th scope='row' className='py-1 pr-2 text-left font-semibold'>
+                {player}
+              </th>
+              {columns.map(column => {
+                const line = lines.find(
+                  l => l.playerName === player && column.matches(l),
+                );
+                return (
+                  <td key={column.label} className='p-0.5'>
+                    {line && button(line, true)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -160,7 +167,7 @@ function PropRows({
   }
 
   return (
-    <ul className='m-0 grid list-none gap-4 p-0'>
+    <ul className='m-0 grid list-none gap-8 p-0'>
       {[...groups.values()].map(group => {
         const main = group.filter(l => MARKETS[l.market].shape !== 'ladder');
         const ladder = group.filter(l => MARKETS[l.market].shape === 'ladder');
@@ -188,8 +195,27 @@ function PropRows({
                 <Ladder lines={ladder} button={button} />
               ) : (
                 <Collapsible defaultOpen={ladderPicked}>
-                  <CollapsibleTrigger className='mt-2 justify-start gap-2 bg-secondary px-3 py-2 text-sm hover:bg-secondary/60 [&>svg]:ml-auto'>
-                    Alternate Lines
+                  <CollapsibleTrigger asChild>
+                    <Button
+                      type='button'
+                      variant='secondary'
+                      size='sm'
+                      className='group mt-2 gap-2'
+                    >
+                      <span>
+                        <span className='group-data-[state=open]:hidden'>
+                          View
+                        </span>
+                        <span className='group-data-[state=closed]:hidden'>
+                          Hide
+                        </span>{' '}
+                        Alternate Lines
+                      </span>
+                      <ChevronDownIcon
+                        aria-hidden
+                        className='size-4 shrink-0 transition-transform duration-fast group-data-[state=open]:rotate-180'
+                      />
+                    </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className='pt-2'>
                     <Ladder lines={ladder} button={button} />

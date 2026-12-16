@@ -1,5 +1,5 @@
 import type { ParlayGameView, ParlayLegView, ParlayLineView } from './types';
-import { MARKETS, isMarketKey } from '~/libs/parlay/markets';
+import { MARKETS, isMarketKey, leftOffBoard } from '~/libs/parlay/markets';
 import type { ParlayLegResult } from '~/libs/parlay/odds';
 
 type Team = { name: string; mascot: string; sleeperId: string };
@@ -51,6 +51,26 @@ function lineView(line: StoredLine): ParlayLineView | null {
 const gameLabel = (game: StoredLine['nflGame']) =>
   `${game.awayTeam.mascot} at ${game.homeTeam.mascot}`;
 
+/**
+ * A leg's two lines on a slip or card: the player and the bet first, so a
+ * long slip scans by who it is on, then the market and the game.
+ */
+export function legText(leg: ParlayLegView) {
+  if (!leg.playerName) {
+    return { title: leg.label, detail: `${leg.groupLabel}, ${leg.gameLabel}` };
+  }
+  const market = isMarketKey(leg.market)
+    ? MARKETS[leg.market].label
+    : leg.groupLabel;
+  return {
+    // A first scorer's label is the player himself.
+    title: leg.label.includes(leg.playerName)
+      ? leg.label
+      : `${leg.playerName} ${leg.label}`,
+    detail: `${market}, ${leg.gameLabel}`,
+  };
+}
+
 export function legView(line: StoredLine): ParlayLegView | null {
   const view = lineView(line);
   return view && { ...view, gameLabel: gameLabel(line.nflGame) };
@@ -60,7 +80,7 @@ export function legView(line: StoredLine): ParlayLegView | null {
 export function gamesView(lines: StoredLine[]): ParlayGameView[] {
   const games = new Map<string, ParlayGameView>();
   for (const line of lines) {
-    const view = lineView(line);
+    const view = leftOffBoard(line) ? null : lineView(line);
     if (!view) continue;
     const game = games.get(line.nflGameId) ?? {
       id: line.nflGameId,

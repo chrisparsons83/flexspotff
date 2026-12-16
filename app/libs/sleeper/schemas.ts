@@ -283,6 +283,10 @@ export type SleeperNflStateJson = z.infer<typeof sleeperNflStateJson>;
 export const sleeperStatsJson = z.record(
   z.object({
     pts_ppr: z.number().optional(),
+    // Listed for the game, and played in it: a player listed who never took
+    // the field has gms_active and no gp.
+    gms_active: z.number().optional(),
+    gp: z.number().optional(),
     pass_yd: z.number().optional(),
     pass_td: z.number().optional(),
     rush_yd: z.number().optional(),

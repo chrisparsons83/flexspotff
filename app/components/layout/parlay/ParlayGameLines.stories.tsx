@@ -13,13 +13,7 @@ export default meta;
 
 type Story = StoryObj<typeof ParlayGameLines>;
 
-function Interactive({
-  game,
-  propsOpen = false,
-}: {
-  game: number;
-  propsOpen?: boolean;
-}) {
+function Interactive({ game }: { game: number }) {
   const [legs, setLegs] = useState<ParlayLineView[]>([]);
   return (
     <div className='max-w-2xl'>
@@ -28,7 +22,6 @@ function Interactive({
         selectedIds={new Set(legs.map(leg => leg.id))}
         onToggle={line => setLegs(current => toggleLine(current, line))}
         now={BEFORE_KICKOFF}
-        defaultPropsOpen={propsOpen}
       />
     </div>
   );
@@ -40,7 +33,7 @@ function Interactive({
  */
 export const FullBoard: Story = {
   name: 'Full board',
-  render: () => <Interactive game={0} propsOpen />,
+  render: () => <Interactive game={0} />,
 };
 
 /** Props folded away, as each game first appears on the entry page. */
@@ -49,7 +42,7 @@ export const Folded: Story = { render: () => <Interactive game={3} /> };
 /** A game DraftKings had little on yet: game lines and two scorers. */
 export const ThinGame: Story = {
   name: 'Thin game',
-  render: () => <Interactive game={1} propsOpen />,
+  render: () => <Interactive game={1} />,
 };
 
 /** Once the game starts, nothing on it can be picked. */

@@ -16,6 +16,9 @@ import * as seasonModel from '~/models/season.server';
 import * as auth from '~/services/auth.server';
 import * as helpers from '~/utils/helpers';
 
+vi.mock('~/libs/admin-alerts.server', () => ({
+  postAdminAlert: vi.fn(),
+}));
 vi.mock('~/services/auth.server', () => ({
   authenticator: {
     isAuthenticated: vi.fn(),
@@ -48,6 +51,7 @@ const mockWeek = {
   isWeekScored: false,
   autoManaged: true,
   openAlertedAt: null,
+  scoreAlertedAt: null,
   linesFetchedAt: null,
 };
 
@@ -106,8 +110,6 @@ describe('admin.parlay-challenge action', () => {
       parlayWeek: mockWeek,
       created: 300,
       withdrawn: 2,
-      repriced: 0,
-      repricedParlays: 0,
     });
     vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue(
       WEEK6_NFL_GAMES as never,
@@ -142,6 +144,7 @@ describe('admin.parlay-challenge action', () => {
       isWeekScored: false,
       autoManaged: false,
       openAlertedAt: null,
+      scoreAlertedAt: null,
     });
   });
 

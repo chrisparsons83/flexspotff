@@ -1,5 +1,6 @@
-import type { SideGameScorer } from './types';
+import type { SideGameScoreOutcome, SideGameScorer } from './types';
 import type { ParlayLegResult } from '@prisma/client';
+import { postAdminAlert } from '~/libs/admin-alerts.server';
 import { isMarketKey } from '~/libs/parlay/markets';
 import { gradeParlay } from '~/libs/parlay/odds';
 import { settleGameLine, settleProp } from '~/libs/parlay/settle';
@@ -12,7 +13,9 @@ import {
   updateParlayLineResults,
 } from '~/models/parlayline.server';
 import {
+  type ParlayWeek,
   getParlayWeekByYearAndWeek,
+  markParlayWeekScoreAlerted,
   updateParlayWeek,
 } from '~/models/parlayweek.server';
 import { areAllNflGamesComplete } from '~/utils/helpers';
@@ -23,6 +26,8 @@ type ScoreParlayWeekResult = {
   message: string;
   /** How the week went, for the automation's alert. */
   detail?: string;
+  /** Waiting on a line only an admin can settle. */
+  needsAdmin?: boolean;
 };
 
 type PickedLine = Awaited<ReturnType<typeof getPickedParlayLines>>[number];
@@ -95,6 +100,14 @@ export async function scoreParlayWeek(
   const stats: SleeperStats = needsStats
     ? await getWeeklyStats(year, weekNumber)
     : {};
+  // An empty answer would void every prop of the week.
+  if (needsStats && Object.keys(stats ?? {}).length === 0) {
+    return {
+      scored: false,
+      message:
+        'Sleeper returned no stats for this week, scoring cannot proceed',
+    };
+  }
 
   const settled = lines.map(line => ({
     id: line.id,
@@ -143,6 +156,7 @@ export async function scoreParlayWeek(
       } waiting on ${handLines} ${
         handLines === 1 ? 'line' : 'lines'
       } to be settled by hand`,
+      needsAdmin: true,
     };
   }
 
@@ -161,6 +175,8 @@ export async function scoreParlayWeek(
 
 function settleLine(line: PickedLine, stats: SleeperStats): ParlayLegResult {
   if (!isMarketKey(line.market)) return 'PENDING';
+  // Moved out of the week since the bet was made, so it has no score here.
+  if (line.nflGame.status !== 'complete') return 'VOID';
   const bet = {
     market: line.market,
     selection: line.selection,
@@ -201,7 +217,43 @@ export const parlayChallengeScorer: SideGameScorer = {
       return { status: 'skipped' };
     }
 
-    const { scored, detail } = await scoreParlayWeek(year, week);
-    return scored ? { status: 'scored', detail } : { status: 'skipped' };
+    const { scored, detail, message, needsAdmin } = await scoreParlayWeek(
+      year,
+      week,
+    );
+    if (scored) return { status: 'scored', detail };
+    if (needsAdmin && !parlayWeek.scoreAlertedAt) {
+      return alertWaitingWeek(parlayWeek, week, message);
+    }
+    return { status: 'skipped' };
   },
 };
+
+/**
+ * Posts the one alert that a week waits on lines only an admin can settle,
+ * such as a player nobody could match, so it does not sit unscored in
+ * silence. The marker is set only when the alert was posted, so a Discord
+ * outage or posting being off leaves it for the next run.
+ */
+async function alertWaitingWeek(
+  parlayWeek: ParlayWeek,
+  week: number,
+  message: string,
+): Promise<SideGameScoreOutcome> {
+  try {
+    const result = await postAdminAlert(
+      `**Parlay Challenge** week ${week} cannot be scored yet: ${message}. Settle them on the week's admin page, then press Score Week.`,
+    );
+    if (result.status === 'skipped') console.warn(result.reason);
+    if (result.status === 'posted')
+      await markParlayWeekScoreAlerted(parlayWeek);
+  } catch (error) {
+    // The week is unchanged, so the next run tries the alert again.
+    console.warn(
+      `Admin alert failed for Parlay Challenge week ${week}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+  return { status: 'skipped' };
+}

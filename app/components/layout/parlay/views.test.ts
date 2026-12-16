@@ -52,6 +52,34 @@ describe('gamesView', () => {
     ]);
   });
 
+  it('leaves No Touchdown off a board stored before it was filtered at fetch', () => {
+    const [game] = gamesView([
+      {
+        ...line('kelce', 'player_1st_td', 'Yes', null, 'first'),
+        playerName: 'Travis Kelce',
+      },
+      {
+        ...line('none', 'player_1st_td', 'Yes', null, 'first'),
+        playerName: 'No Touchdown',
+      },
+    ]);
+
+    expect(game.lines.map(l => l.id)).toEqual(['kelce']);
+  });
+
+  it('leaves a D/ST to score first off a stored board, but keeps its anytime touchdown', () => {
+    const dst = (id: string, market: string) => ({
+      ...line(id, market, 'Yes', null, id),
+      playerName: 'Buffalo Bills D/ST',
+    });
+    const [game] = gamesView([
+      dst('first', 'player_1st_td'),
+      dst('anytime', 'player_anytime_td'),
+    ]);
+
+    expect(game.lines.map(l => l.id)).toEqual(['anytime']);
+  });
+
   it('runs a ladder from its lowest number up', () => {
     const [game] = gamesView([
       line('90', 'player_reception_yds_alternate', 'Over', 89.5, 'yds'),

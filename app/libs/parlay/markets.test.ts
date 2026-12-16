@@ -63,7 +63,18 @@ describe('offeredLines', () => {
     expect(new Set(first.map(l => l.group))).toEqual(
       new Set([`${DAL}:first_td`]),
     );
-    expect(first.map(l => l.label)).toContain('No Touchdown');
+    // "No Touchdown" is not a player, so nothing could settle it.
+    expect(first.map(l => l.label)).not.toContain('No Touchdown');
+    expect(first.length).toBeGreaterThan(0);
+    // Nor a D/ST to score first, though its anytime touchdown stays.
+    expect(first.some(l => l.playerName?.endsWith(' D/ST'))).toBe(false);
+    expect(
+      dallas.some(
+        l =>
+          l.market === 'player_anytime_td' &&
+          l.playerName === 'Dallas Cowboys D/ST',
+      ),
+    ).toBe(true);
   });
 
   it('never offers the same bet twice', () => {

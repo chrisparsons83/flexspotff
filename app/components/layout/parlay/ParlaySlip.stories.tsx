@@ -9,6 +9,8 @@ const meta: Meta<typeof ParlaySlip> = {
     activeSlot: 0,
     onSlotChange: () => {},
     onRemove: () => {},
+    locked: false,
+    saved: false,
     now: BEFORE_KICKOFF,
   },
   render: args => (
@@ -38,7 +40,17 @@ export const OneLeg: Story = {
 
 export const Ready: Story = { args: { slots: [FOUR_LEGS, [], []] } };
 
+/** A saved parlay that has not locked can be cleared. */
+export const Saved: Story = {
+  args: { slots: [FOUR_LEGS, [], []], saved: true },
+};
+
 /** The first game has kicked off, so the whole parlay has locked. */
 export const Locked: Story = {
-  args: { slots: [FOUR_LEGS, [], []], now: THURSDAY_NIGHT },
+  args: {
+    slots: [FOUR_LEGS, [], []],
+    now: THURSDAY_NIGHT,
+    locked: true,
+    saved: true,
+  },
 };

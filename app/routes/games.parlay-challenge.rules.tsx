@@ -8,7 +8,7 @@ export default function ParlayChallengeRules() {
   return (
     <Section title='Rules'>
       <div className='prose'>
-        <h3>Building parlays</h3>
+        <h3>Building Parlays</h3>
         <p>
           Each week, build up to {PARLAYS_PER_WEEK} parlays using the following:
           spreads, moneylines, totals and player props. A parlay can have
@@ -26,8 +26,8 @@ export default function ParlayChallengeRules() {
         <p>
           A parlay locks when the first game on it kicks off, and cannot be
           changed after that. You can still build parlays in your other slots
-          until the last game of the week kicks off. Parlay odds are updated
-          automatically if odds are changed on the website.
+          until the last game of the week kicks off. A saved parlay keeps the
+          odds it was saved at, even if the lines move later.
         </p>
         <p>
           Other members' parlays are hidden until they lock, then shown on the

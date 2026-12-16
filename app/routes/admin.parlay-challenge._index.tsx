@@ -83,6 +83,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       isWeekScored: false,
       autoManaged: false,
       openAlertedAt: null,
+      scoreAlertedAt: null,
     });
 
     return typedjson({ message: `${weekLabel(newWeek)} has been created` });
@@ -137,7 +138,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         });
       }
 
-      const { created, withdrawn, repriced } = await writeParlayWeekLines(
+      const { created, withdrawn } = await writeParlayWeekLines(
         ownedWeek,
         odds.lines,
         odds.scope,
@@ -155,9 +156,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             }: ${odds.propFailureReason}`
           : '';
       return typedjson({
-        message: `${created} lines added, ${
-          repriced ? `${repriced} re-priced, ` : ''
-        }${withdrawn} withdrawn (${creditsMessage(
+        message: `${created} lines added, ${withdrawn} withdrawn (${creditsMessage(
           odds.usage,
         )}).${missing}${props}`,
       });
@@ -330,7 +329,15 @@ export default function AdminParlayChallengeWeeks() {
                 action='updateLines'
                 label='Update Lines'
                 variant='secondary'
-                confirm={`Updating prices every game still to play, props included: about ${parlayWeek.updateCredits} Odds API credits. Update now?`}
+                confirm={
+                  parlayWeek.isOpen
+                    ? `${weekLabel(
+                        parlayWeek.weekNumber,
+                      )} is open and already has its odds. Only update them if something is wrong with the board: it changes the prices for new parlays and spends about ${
+                        parlayWeek.updateCredits
+                      } Odds API credits. Saved parlays keep their odds. Update anyway?`
+                    : `This fetches odds for every game still to play, props included: about ${parlayWeek.updateCredits} Odds API credits. Fetch now?`
+                }
               />
             </td>
             <td>

@@ -5,7 +5,6 @@ import {
   type ParlayLineInput,
   diffLines,
 } from '~/libs/parlay/lines';
-import { repriceParlaysOnLines } from '~/models/parlay.server';
 
 export type { ParlayWeek } from '@prisma/client';
 
@@ -119,9 +118,10 @@ export async function createAndOpenParlayWeek(
 
 /**
  * Brings a week's board up to date with a fetch, in one transaction. A moved
- * line takes its new price in place, and the unscored parlays on it are
- * re-priced to match. Lines outside the fetch's scope are left alone. `open` opens the week in the same transaction and
- * clears any first-failure marker so a later failure can alert again.
+ * line is withdrawn and its new price added as a new line, so saved parlays
+ * keep the odds they were saved at. Lines outside the fetch's scope are left
+ * alone. `open` opens the week in the same transaction and clears any
+ * first-failure marker so a later failure can alert again.
  */
 export async function writeParlayWeekLines(
   parlayWeek: ParlayWeek,
@@ -132,16 +132,13 @@ export async function writeParlayWeekLines(
   const existing = await prisma.parlayLine.findMany({
     where: { parlayWeekId: parlayWeek.id, isWithdrawn: false },
   });
-  const { withdraw, reprice, create } = diffLines(existing, lines, scope);
+  const { withdraw, create } = diffLines(existing, lines, scope);
 
   const results = await prisma.$transaction([
     prisma.parlayLine.updateMany({
       where: { id: { in: withdraw } },
       data: { isWithdrawn: true },
     }),
-    ...reprice.map(({ id, priceAmerican }) =>
-      prisma.parlayLine.update({ where: { id }, data: { priceAmerican } }),
-    ),
     prisma.parlayLine.createMany({
       data: create.map(line => ({ ...line, parlayWeekId: parlayWeek.id })),
     }),
@@ -154,13 +151,9 @@ export async function writeParlayWeekLines(
     }),
   ]);
 
-  const repriced = await repriceParlaysOnLines(reprice.map(line => line.id));
-
   return {
     parlayWeek: results[results.length - 1] as ParlayWeek,
     withdrawn: withdraw.length,
-    repriced: reprice.length,
-    repricedParlays: repriced,
     created: create.length,
   };
 }
@@ -178,6 +171,17 @@ export async function openParlayWeekWithLines(
  * Records that the first failed open for a week has been alerted. Later runs
  * see this and stay quiet; opening the week clears it.
  */
+/** Records that the week's waiting-on-an-admin alert went out. */
+export async function markParlayWeekScoreAlerted(
+  parlayWeek: ParlayWeek,
+  alertedAt = new Date(),
+) {
+  return prisma.parlayWeek.update({
+    where: { id: parlayWeek.id },
+    data: { scoreAlertedAt: alertedAt },
+  });
+}
+
 export async function markParlayWeekOpenAlerted(
   parlayWeek: ParlayWeek,
   alertedAt = new Date(),

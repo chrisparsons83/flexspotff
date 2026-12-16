@@ -109,8 +109,8 @@ describe('writeParlayWeekLines', () => {
     await truncateDB();
   });
 
-  it('moves a re-priced line in place, and the unscored parlays on it', async () => {
-    const { week, games, offered, lines, pending, scored } = await board();
+  it('adds a moved price as a new line, and saved parlays keep their odds', async () => {
+    const { week, games, offered, lines, pending } = await board();
 
     const result = await writeParlayWeekLines(
       week,
@@ -118,24 +118,17 @@ describe('writeParlayWeekLines', () => {
       { gameLines: games.map(g => g.id), props: [] },
     );
 
-    expect(result).toMatchObject({
-      repriced: 1,
-      repricedParlays: 1,
-      created: 0,
-      withdrawn: 0,
-    });
-    const miami = await prisma.parlayLine.findUnique({
+    expect(result).toMatchObject({ created: 1, withdrawn: 1 });
+    const old = await prisma.parlayLine.findUnique({
       where: { id: lines[1].id },
     });
-    expect(miami).toMatchObject({ priceAmerican: 150, isWithdrawn: false });
+    expect(old).toMatchObject({ priceAmerican: 120, isWithdrawn: true });
+    const fresh = await prisma.parlayLine.findFirst({
+      where: { parlayWeekId: week.id, isWithdrawn: false, priceAmerican: 150 },
+    });
+    expect(fresh).not.toBeNull();
     const after = await prisma.parlay.findUnique({ where: { id: pending.id } });
-    expect(after?.decimalOdds).toBeCloseTo(
-      americanToDecimal(-150) * americanToDecimal(150),
-      6,
-    );
-    // A scored parlay was paid at the prices it was graded on.
-    const graded = await prisma.parlay.findUnique({ where: { id: scored.id } });
-    expect(graded?.decimalOdds).toBe(scored.decimalOdds);
+    expect(after?.decimalOdds).toBe(pending.decimalOdds);
   });
 
   it('leaves the price alone on a game the fetch did not cover', async () => {
@@ -147,7 +140,9 @@ describe('writeParlayWeekLines', () => {
       { gameLines: [games[0].id], props: [] },
     );
 
-    expect(result.repriced).toBe(0);
+    // The covered game's line is withdrawn, as the fetch no longer offers it;
+    // the other game's is left exactly as it was.
+    expect(result.withdrawn).toBe(1);
     const miami = await prisma.parlayLine.findUnique({
       where: { id: lines[1].id },
     });

@@ -1,5 +1,6 @@
 import { KICKOFF_FORMAT } from './ParlayGameLines';
 import type { ParlayLegView } from './types';
+import { legText } from './views';
 import type { ReactNode } from 'react';
 import LocalDateTime from '~/components/ui/LocalDateTime';
 import {
@@ -109,9 +110,9 @@ export function ParlayLegList({
         return (
           <li key={leg.id} className='flex items-center gap-3 py-2'>
             <div className='min-w-0 flex-1'>
-              <div className='font-semibold'>{leg.label}</div>
+              <div className='font-semibold'>{legText(leg).title}</div>
               <div className='truncate text-sm text-muted-foreground'>
-                {leg.groupLabel}, {leg.gameLabel}
+                {legText(leg).detail}
               </div>
             </div>
             <span className='tabular-nums text-muted-foreground'>

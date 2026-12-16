@@ -110,6 +110,50 @@ describe('settleProp', () => {
     expect(settleProp(anytime, { td: 3 } as never)).toBe('LOST');
   });
 
+  describe('when special teams score and the defence does not', () => {
+    const anytime = {
+      market: 'player_anytime_td',
+      selection: 'Yes',
+      point: null,
+    } as const;
+    const first = {
+      market: 'player_1st_td',
+      selection: 'Yes',
+      point: null,
+    } as const;
+    // A punt return opens the scoring; a receiver scores later; the defence
+    // never does.
+    const returner = { gp: 1, punt_ret_td: 1, first_td: 1 };
+    const receiver = { gp: 1, rec_td: 1, rec_yd: 64 };
+    const returnersDst = { def_st_td: 1, def_td: 0 };
+    const otherDst = { def_td: 0, def_st_td: 0 };
+
+    it('pays the returner as first and anytime scorer', () => {
+      expect(settleProp(first, returner)).toBe('WON');
+      expect(settleProp(anytime, returner)).toBe('WON');
+    });
+
+    it('pays the later scorer anytime but not first', () => {
+      expect(settleProp(anytime, receiver)).toBe('WON');
+      expect(settleProp(first, receiver)).toBe('LOST');
+    });
+
+    it('pays the D/ST whose special teams scored, with no defensive score', () => {
+      expect(settleProp(anytime, returnersDst)).toBe('WON');
+    });
+
+    it('does not pay a D/ST whose unit did not score', () => {
+      expect(settleProp(anytime, otherDst)).toBe('LOST');
+    });
+
+    it('pays a kick return the same as a punt return', () => {
+      expect(settleProp(anytime, { gp: 1, kick_ret_td: 1 })).toBe('WON');
+      expect(settleProp(first, { gp: 1, kick_ret_td: 1, first_td: 1 })).toBe(
+        'WON',
+      );
+    });
+  });
+
   it('voids a leg on a player who did not play', () => {
     expect(
       settleProp(
@@ -117,6 +161,18 @@ describe('settleProp', () => {
         undefined,
       ),
     ).toBe('VOID');
+  });
+
+  it('voids a leg on a player listed for the game who never took the field', () => {
+    // Sleeper sends a row for him, as for Tucker Kraft in the 2025 Wild Card.
+    const line = { market: 'player_reception_yds', point: 40.5 } as const;
+    const listed = { gms_active: 1 };
+    expect(settleProp({ ...line, selection: 'Over' }, listed)).toBe('VOID');
+    expect(settleProp({ ...line, selection: 'Under' }, listed)).toBe('VOID');
+    // One who played and caught nothing loses his over.
+    expect(
+      settleProp({ ...line, selection: 'Over' }, { gms_active: 1, gp: 1 }),
+    ).toBe('LOST');
   });
 
   it('settles the first scorer from Sleeper’s first_td', () => {

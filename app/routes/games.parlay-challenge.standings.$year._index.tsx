@@ -30,7 +30,6 @@ export default function ParlayChallengeBoard() {
       weeks={weeks}
       weekLabel={weekLabel}
       title={`${year} ${PHASE_LABEL[phase]} Standings`}
-      description='The regular season and the playoffs are separate boards. Every parlay that hit, longest odds first; a member can hold more than one place.'
     >
       <div className='grid gap-4'>
         <ParlayBoardSwitch base={BASE} year={year} phase={phase} />

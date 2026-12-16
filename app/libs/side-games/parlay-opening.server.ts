@@ -6,7 +6,7 @@ import {
 import type { SideGameOpener, SideGameOpenOutcome } from './types';
 import { automationLeavesWeekAlone, sideGameWeekIsDue } from './weeks';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
-import { FIRST_AUTOMATED_PARLAY_SEASON } from '~/libs/parlay/launch';
+import { PLAYOFF_GAMES, parlayAutomationCovers } from '~/libs/parlay/launch';
 import { getWeekNflGames } from '~/models/nflgame.server';
 import type { ParlayWeek } from '~/models/parlayweek.server';
 import {
@@ -14,69 +14,70 @@ import {
   createClosedParlayWeekWithLines,
   getParlayWeekByYearAndWeek,
   markParlayWeekOpenAlerted,
-  openParlayWeekWithLines,
-  writeParlayWeekLines,
 } from '~/models/parlayweek.server';
 
 /**
- * The Parlay Challenge half of the opening phase, from
- * FIRST_AUTOMATED_PARLAY_SEASON on.
+ * The Parlay Challenge half of the opening phase, for the weeks
+ * `parlayAutomationCovers`: weeks 1 to 17 and the playoffs, from the 2026
+ * Wild Card round on.
  *
  * It opens at 8am Eastern on the Tuesday before the week's first kickoff, like
  * the Spread Pool, once DraftKings has game lines on every game still to play.
- * Props can trail; a game without them is offered with its game lines. Until
- * then it writes what it has into a closed, automation-owned week and retries
- * on the next run, so an admin can see the partial board and finish it.
+ * Props can trail; a game without them is offered with its game lines. A
+ * playoff round waits, with no odds call, until Sleeper has every one of its
+ * games, so a half-set bracket never opens half a board.
  *
- * A retry asks only for props the week does not have yet. The full board costs
- * a couple of hundred Odds API credits; a retry costs a few. The first failed
- * attempt posts one admin alert and records `openAlertedAt`; later retries stay
- * quiet. A week an admin owns is left completely alone: no odds call, no
- * writes. Once open, the board is only refreshed by an admin.
+ * One Odds API attempt per week, ever: the full board costs a couple of
+ * hundred credits, and a fault that repeated every run would spend them all.
+ * An attempt that fails, or finds a game without lines, saves what it got as a
+ * closed, automation-owned week and posts one admin alert; from then on the
+ * week is the admin's to finish with Update Lines and Open Week. A later run
+ * only re-posts that alert if Discord was down, with no odds call. A week an
+ * admin owns is left completely alone. Once open, the board is only refreshed
+ * by an admin.
  */
 export const parlayChallengeOpener: SideGameOpener = {
   game: 'Parlay Challenge',
   async openWeek(year, week, firstGameStart, now) {
-    // Before launch: no odds call, no week row, no alert.
-    if (year < FIRST_AUTOMATED_PARLAY_SEASON) return { status: 'skipped' };
-    if (!sideGameWeekIsDue(week, firstGameStart, now)) {
+    // Before launch, and outside the automated weeks: no odds call, no row.
+    if (!parlayAutomationCovers(year, week)) return { status: 'skipped' };
+    if (!sideGameWeekIsDue(week, firstGameStart, now, true)) {
       return { status: 'skipped' };
     }
 
     const existing = await getParlayWeekByYearAndWeek(year, week);
     if (automationLeavesWeekAlone(existing)) return { status: 'skipped' };
+    // A closed week the automation owns is the mark of its one attempt.
+    if (existing) {
+      return failOpen(existing, 'The automatic attempt did not finish.', week);
+    }
 
     const nflGames = await getWeekNflGames(year, week);
     if (nflGames.length === 0) return { status: 'skipped' };
+    const roundGames = PLAYOFF_GAMES[week];
+    if (roundGames !== undefined && nflGames.length < roundGames) {
+      return { status: 'skipped' };
+    }
 
     const odds = await fetchParlayLinesResult(year, week, nflGames, {
       now,
-      parlayWeek: existing,
+      parlayWeek: null,
       onlyMissing: true,
     });
     if (!odds.ok) {
-      // The marker lives on the week, so a due week needs a row even when the
-      // odds call failed; it is also the partial week an admin can finish.
-      const parlayWeek =
-        existing ?? (await createClosedParlayWeekWithLines(year, week, []));
-
+      // The week is the marker that the attempt was made, and the board an
+      // admin finishes, so it is written even when the odds call failed.
+      const parlayWeek = await createClosedParlayWeekWithLines(year, week, []);
       return failOpen(parlayWeek, parlayLinesFailureMessage(odds.reason), week);
     }
 
     const credits = creditsMessage(odds.usage);
     if (odds.gamesWithoutLines > 0) {
-      // The alert marker is read from the week as it was before this write.
-      let parlayWeek = existing;
-      if (parlayWeek) {
-        await writeParlayWeekLines(parlayWeek, odds.lines, odds.scope);
-      } else {
-        parlayWeek = await createClosedParlayWeekWithLines(
-          year,
-          week,
-          odds.lines,
-        );
-      }
-
+      const parlayWeek = await createClosedParlayWeekWithLines(
+        year,
+        week,
+        odds.lines,
+      );
       return failOpen(
         parlayWeek,
         `${missingLineReason(odds.gamesWithoutLines)} (${credits})`,
@@ -84,11 +85,7 @@ export const parlayChallengeOpener: SideGameOpener = {
       );
     }
 
-    if (existing) {
-      await openParlayWeekWithLines(existing, odds.lines, odds.scope);
-    } else {
-      await createAndOpenParlayWeek(year, week, odds.lines);
-    }
+    await createAndOpenParlayWeek(year, week, odds.lines);
 
     const outcome: SideGameOpenOutcome = {
       status: 'opened',
@@ -106,10 +103,11 @@ export const parlayChallengeOpener: SideGameOpener = {
 };
 
 /**
- * Posts the one first-failure alert and records it. The alert comes after the
+ * Posts the one failure alert and records it. The alert comes after the
  * week's write, and a failed post only becomes a warning: the marker is set
- * only when the post returned, so a Discord outage leaves it unset and the next
- * run retries the alert.
+ * only when the alert was posted, so a Discord outage, or a run with posting
+ * off, leaves it unset and the next run posts the alert again, without another
+ * odds call.
  */
 async function failOpen(
   parlayWeek: ParlayWeek,
@@ -122,10 +120,12 @@ async function failOpen(
   let warning: string | undefined;
   try {
     const result = await postAdminAlert(
-      `**Parlay Challenge** week ${week} failed to open: ${reason}`,
+      `**Parlay Challenge** week ${week} failed to open: ${reason} It will not try again: press Update Lines, then Open Week, on the admin page.`,
     );
     if (result.status === 'skipped') console.warn(result.reason);
-    posted = true;
+    // Posting off, or no channel set: leave the marker unset so the alert
+    // goes out once posting is back on.
+    posted = result.status === 'posted';
   } catch (error) {
     warning = `Admin alert failed for Parlay Challenge week ${week}: ${
       error instanceof Error ? error.message : String(error)

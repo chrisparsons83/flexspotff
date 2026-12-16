@@ -36,6 +36,10 @@ import {
   upsertNflGame,
 } from '~/models/nflgame.server';
 import { getNflTeams } from '~/models/nflteam.server';
+import {
+  getNflGamesWithParlayLines,
+  moveParlayLinesToGame,
+} from '~/models/parlayline.server';
 import type { PlayerCreate } from '~/models/players.server';
 import { getPlayers, upsertPlayer } from '~/models/players.server';
 import {
@@ -268,6 +272,7 @@ async function removeGamesSleeperNoLongerLists(
   await deleteLocksGamesWithPicks(locksGameIds);
 
   const playerPicks = await movePlayerPicksToRealGames(year, staleGameIds);
+  const parlayGames = await moveParlayLinesToRealGames(year, staleGameIds);
 
   const { count } = await deleteUnreferencedNflGames(staleGameIds);
   if (
@@ -278,9 +283,41 @@ async function removeGamesSleeperNoLongerLists(
     staleGameIds.length > 0
   ) {
     console.warn(
-      `NFL schedule sync for ${year}: removed ${poolGameIds.length} spread pool game(s), ${locksGameIds.length} locks game(s) and ${count} of ${staleGameIds.length} NFL game(s) Sleeper no longer lists; moved ${playerPicks.moved} and removed ${playerPicks.removed} DFS Survivor or QB Streaming pick(s).`,
+      `NFL schedule sync for ${year}: removed ${poolGameIds.length} spread pool game(s), ${locksGameIds.length} locks game(s) and ${count} of ${staleGameIds.length} NFL game(s) Sleeper no longer lists; moved ${playerPicks.moved} and removed ${playerPicks.removed} DFS Survivor or QB Streaming pick(s); moved the Parlay Challenge lines of ${parlayGames.moved} game(s), and kept ${parlayGames.kept} game(s) with lines and no reissued game for an admin.`,
     );
   }
+}
+
+/**
+ * Points the Parlay Challenge lines on a stale game at the game Sleeper
+ * reissued for it: the same two teams in the same week. Saved parlays keep
+ * their legs, and the stale game, left with nothing on it, is deleted. A game
+ * with no reissue, such as one postponed out of the week, keeps its lines and
+ * is not deleted, since that would delete the legs with it; an admin settles
+ * them.
+ */
+async function moveParlayLinesToRealGames(
+  year: number,
+  staleGameIds: string[],
+) {
+  const stale = new Set(staleGameIds);
+  let moved = 0;
+  let kept = 0;
+  for (const game of await getNflGamesWithParlayLines(staleGameIds)) {
+    const reissued = (await getWeekNflGames(year, game.week)).find(
+      real =>
+        !stale.has(real.id) &&
+        real.homeTeamId === game.homeTeamId &&
+        real.awayTeamId === game.awayTeamId,
+    );
+    if (reissued) {
+      await moveParlayLinesToGame(game.id, reissued.id);
+      moved++;
+    } else {
+      kept++;
+    }
+  }
+  return { moved, kept };
 }
 
 /**

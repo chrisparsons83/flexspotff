@@ -9,8 +9,8 @@ side games that run alongside them.
 _Avoid_: side game, contest, pool
 
 **Side game**: A game on the Games page played alongside the leagues rather than
-in one: QB Streaming, Spread Pool, Locks Challenge, DFS Survivor, F², Survivor
-and Omni. _Avoid_: weekly game, mini game, side quest
+in one: QB Streaming, Spread Pool, Locks Challenge, DFS Survivor, Parlay
+Challenge, F², Survivor and Omni. _Avoid_: weekly game, mini game, side quest
 
 **Side game week**: One NFL week's instalment of a side game, which may open for
 entries and later be scored. _Avoid_: round, slate, matchup
@@ -32,6 +32,19 @@ once the week is scored. _Avoid_: live score, estimate
 **Writeup**: An admin's written recap of one side game week, posted to that
 game's Discord channel with its standings. _Avoid_: review, recap, report,
 summary
+
+**Parlay**: In the Parlay Challenge, one of up to three bets a member makes a
+week (one in Super Bowl week), of 3 to 15 legs, that scores its odds if every
+leg wins. _Avoid_: ticket, bet slip, entry
+
+**Leg**: One line on a parlay. _Avoid_: pick, selection
+
+**Line**: A bet on offer for the week at one price, such as a spread or a
+player's receiving yards. A moved price is a new line. _Avoid_: market, odds,
+prop (for the bet itself)
+
+**Hit** (of a parlay): Every leg won, or pushed or voided with at least one won.
+_Avoid_: cashed, won, winner
 
 **Kickoff**: The moment an NFL game starts, when picks on that game lock.
 _Avoid_: game start, game time, launch

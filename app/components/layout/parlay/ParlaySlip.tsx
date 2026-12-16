@@ -1,12 +1,13 @@
 import { KICKOFF_FORMAT } from './ParlayGameLines';
 import type { ParlayLegView } from './types';
+import { legText } from './views';
 import { Cross2Icon } from '@radix-ui/react-icons';
 import LocalDateTime from '~/components/ui/LocalDateTime';
 import { Button } from '~/components/ui/button';
 import { SegmentedControl } from '~/components/ui/segmented-control';
 import { hasSameGameLegs } from '~/libs/parlay/correlation';
 import { formatAmerican, formatParlayOdds } from '~/libs/parlay/odds';
-import { isLocked, locksAt, slipProblem } from '~/libs/parlay/slip';
+import { locksAt, slipProblem } from '~/libs/parlay/slip';
 
 type Props = {
   /** The week's parlays, one slot each, with the legs on each. */
@@ -14,6 +15,14 @@ type Props = {
   activeSlot: number;
   onSlotChange: (slot: number) => void;
   onRemove: (lineId: string) => void;
+  /**
+   * Whether the saved parlay in this slot has locked. Read from what was
+   * saved, not the draft: a draft with a leg that just kicked off can still
+   * have it taken off and be saved.
+   */
+  locked: boolean;
+  /** A parlay is saved in this slot, so it can be cleared. */
+  saved: boolean;
   now: Date;
 };
 
@@ -27,6 +36,8 @@ export default function ParlaySlip({
   activeSlot,
   onSlotChange,
   onRemove,
+  locked,
+  saved,
   now,
 }: Props) {
   const legs = slots[activeSlot] ?? [];
@@ -34,7 +45,6 @@ export default function ParlaySlip({
   const odds = formatParlayOdds(legs);
   const sameGame = hasSameGameLegs(legs);
   const lock = locksAt(legs);
-  const locked = isLocked(legs, now);
   const problem = locked ? null : slipProblem(legs, now);
 
   return (
@@ -65,9 +75,9 @@ export default function ParlaySlip({
           {legs.map(leg => (
             <li key={leg.id} className='flex items-center gap-3 py-3'>
               <div className='min-w-0 flex-1'>
-                <div className='font-semibold'>{leg.label}</div>
+                <div className='font-semibold'>{legText(leg).title}</div>
                 <div className='truncate text-sm text-muted-foreground'>
-                  {leg.groupLabel}, {leg.gameLabel}
+                  {legText(leg).detail}
                 </div>
               </div>
               <span className='tabular-nums'>
@@ -93,7 +103,7 @@ export default function ParlaySlip({
         <div className='flex items-end justify-between gap-4'>
           <div>
             <div className='text-sm text-muted-foreground'>
-              {sameGame ? 'Same-game odds' : 'Odds'}
+              {sameGame ? 'Same-Game Odds' : 'Odds'}
             </div>
             <div className='text-3xl font-extrabold tabular-nums'>
               {odds ?? 'None'}
@@ -119,6 +129,16 @@ export default function ParlaySlip({
         {!locked && (
           <Button type='submit' disabled={!!problem}>
             Save {name}
+          </Button>
+        )}
+        {!locked && saved && (
+          <Button
+            type='submit'
+            name='_action'
+            value='clear'
+            variant='secondary'
+          >
+            Clear {name}
           </Button>
         )}
       </div>

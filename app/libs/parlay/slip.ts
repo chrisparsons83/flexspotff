@@ -30,6 +30,8 @@ export type SlipLine = {
   selection?: string;
   /** The spread's points, for the contradiction check. */
   point?: number | null;
+  /** For the first and anytime scorer check. */
+  playerName?: string | null;
 };
 
 /**
@@ -50,6 +52,21 @@ function contradicts(a: SlipLine, b: SlipLine): boolean {
 
 const hasContradiction = (legs: SlipLine[]) =>
   legs.some((a, i) => legs.slice(i + 1).some(b => contradicts(a, b)));
+
+/**
+ * A player who scores first has also scored anytime, so his Anytime TD on
+ * top of his First TD cannot lose on its own, yet would raise the payout.
+ */
+function backsScorerTwice(legs: SlipLine[]): boolean {
+  const scorers = (market: string) =>
+    new Set(
+      legs
+        .filter(leg => leg.market === market && leg.playerName)
+        .map(leg => leg.playerName),
+    );
+  const first = scorers('player_1st_td');
+  return [...scorers('player_anytime_td')].some(name => first.has(name));
+}
 
 /**
  * Adds the line, or takes it off if it is already there. Taking the other side
@@ -87,6 +104,9 @@ export function slipProblem(legs: SlipLine[], now: Date): string | null {
   }
   if (hasContradiction(legs)) {
     return 'Those legs cannot both win: one team giving points and the other team winning outright.';
+  }
+  if (backsScorerTwice(legs)) {
+    return 'A first touchdown scorer has already scored anytime. Take one of those legs off.';
   }
   if (legs.length < MIN_LEGS) {
     return `Add at least ${MIN_LEGS} legs.`;

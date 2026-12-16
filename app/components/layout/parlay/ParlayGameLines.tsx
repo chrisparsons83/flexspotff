@@ -25,8 +25,6 @@ type Props = {
   selectedIds: ReadonlySet<string>;
   onToggle: (line: ParlayLineView) => void;
   now: Date;
-  /** Starts on the props tab, for a page that shows one game. */
-  defaultPropsOpen?: boolean;
   /**
    * Whether the game is shown in full or folded to its heading. Without it
    * the game starts open and folds on its own.
@@ -45,7 +43,6 @@ export default function ParlayGameLines({
   selectedIds,
   onToggle,
   now,
-  defaultPropsOpen = false,
   open,
   onOpenChange,
 }: Props) {
@@ -111,9 +108,7 @@ export default function ParlayGameLines({
         </h3>
         <CollapsibleContent className='px-4 pb-4'>
           {props.length > 0 ? (
-            <Tabs
-              defaultValue={defaultPropsOpen || propPicked ? 'props' : 'lines'}
-            >
+            <Tabs defaultValue={propPicked ? 'props' : 'lines'}>
               <TabsList>
                 <TabsTrigger value='lines' className='text-sm'>
                   Game Lines

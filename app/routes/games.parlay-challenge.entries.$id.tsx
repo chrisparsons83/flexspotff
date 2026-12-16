@@ -16,6 +16,8 @@ import { Button } from '~/components/ui/button';
 import { EmptyState } from '~/components/ui/empty-state';
 import { Section } from '~/components/ui/section';
 import { correlatedDecimalOdds } from '~/libs/parlay/correlation';
+import { leftOffBoard } from '~/libs/parlay/markets';
+import { formatParlayOdds } from '~/libs/parlay/odds';
 import {
   parlaysForWeek,
   isLocked,
@@ -35,6 +37,7 @@ import {
 } from '~/models/parlayline.server';
 import { getParlayWeek } from '~/models/parlayweek.server';
 import { authenticator } from '~/services/auth.server';
+import { cn } from '~/utils';
 import type { RouteHandle } from '~/utils/route-handle';
 import { getCurrentTime } from '~/utils/time';
 
@@ -74,7 +77,9 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
   const saved = (await getParlaysByUserAndWeek(user.id, parlayWeek.id)).find(
     parlay => parlay.slot === slot,
   );
-  if (saved && saved.locksAt <= now) {
+  // The games' kickoffs as they stand now, not the lock time stored at save:
+  // a game moved later or earlier moves the lock with it.
+  if (saved?.legs.some(leg => leg.line.nflGame.gameStartTime <= now)) {
     return error(`Parlay ${slot} locked at its first kickoff.`);
   }
 
@@ -90,7 +95,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     ...new Set(formData.getAll('lineId').filter((id): id is string => !!id)),
   ];
   const lines = (await getParlayLinesByIds(lineIds)).filter(
-    line => line.parlayWeekId === parlayWeek.id,
+    line => line.parlayWeekId === parlayWeek.id && !leftOffBoard(line),
   );
   if (lines.length !== lineIds.length) {
     return error('A leg on this parlay is not on this week’s board.');
@@ -246,8 +251,13 @@ export default function ParlayChallengeEntry() {
       title={`${name} Entry`}
       description='Each parlay locks when its first game kicks off.'
     >
-      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'>
-        <div className='grid max-w-3xl gap-4'>
+      <div
+        className={cn(
+          'grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]',
+          legs.length > 0 && 'pb-20 lg:pb-0',
+        )}
+      >
+        <div className='grid max-w-3xl grid-cols-1 gap-4'>
           {games.length === 0 && <EmptyState title='No lines on offer' />}
           {games.length > 1 && (
             <div className='flex justify-end gap-2'>
@@ -291,7 +301,7 @@ export default function ParlayChallengeEntry() {
             />
           ))}
         </div>
-        <Form method='POST' className='lg:sticky lg:top-6'>
+        <Form method='POST' id='parlay-slip' className='lg:sticky lg:top-6'>
           {/* Beside the Save button, where the member is looking. */}
           {actionData?.message && (
             <Alert
@@ -310,11 +320,34 @@ export default function ParlayChallengeEntry() {
               activeSlot={active}
               onSlotChange={setActive}
               onRemove={id => update(legs.filter(leg => leg.id !== id))}
+              locked={savedLocked}
+              saved={slots[active].length > 0}
               now={now}
             />
           </fieldset>
         </Form>
       </div>
+      {/* On a phone the slip sits under every game, so a bar along the foot
+          of the screen keeps the parlay in sight and links down to it. */}
+      {legs.length > 0 && (
+        <a
+          href='#parlay-slip'
+          className='fixed inset-x-0 bottom-0 z-10 flex items-center justify-between gap-4 border-t border-border bg-card px-4 py-3 no-underline lg:hidden'
+        >
+          <span>
+            <span className='font-semibold'>Parlay {active + 1}</span>{' '}
+            <span className='text-muted-foreground'>
+              {legs.length} {legs.length === 1 ? 'leg' : 'legs'}
+            </span>
+          </span>
+          <span className='flex items-center gap-3'>
+            <span className='text-lg font-extrabold tabular-nums'>
+              {formatParlayOdds(legs) ?? 'None'}
+            </span>
+            <span className='font-semibold text-primary'>View Slip</span>
+          </span>
+        </a>
+      )}
     </Section>
   );
 }

@@ -199,6 +199,17 @@ const PAIRS = EVERY_LEG.flatMap((a, i) =>
 );
 
 describe('rules that hold for every pair', () => {
+  it('prices the same legs the same in any order', () => {
+    const legs = EVERY_LEG.filter(
+      l => l.selection !== 'Under' && l.selection !== PHI,
+    ).slice(0, 6);
+    const odds = correlatedDecimalOdds(legs);
+    expect(correlatedDecimalOdds([...legs].reverse())).toBe(odds);
+    expect(correlatedDecimalOdds([...legs.slice(3), ...legs.slice(0, 3)])).toBe(
+      odds,
+    );
+  });
+
   it('reads the same correlation in either order', () => {
     for (const [a, b] of PAIRS) {
       expect(legCorrelation(a, b)).toBeCloseTo(legCorrelation(b, a), 12);

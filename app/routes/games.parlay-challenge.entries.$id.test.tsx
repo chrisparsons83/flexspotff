@@ -32,6 +32,7 @@ const openWeek = {
   isWeekScored: false,
   autoManaged: false,
   openAlertedAt: null,
+  scoreAlertedAt: null,
   linesFetchedAt: new Date('2026-10-06'),
 };
 
@@ -200,6 +201,26 @@ describe('games.parlay-challenge.entries.$id', () => {
     expect(parlayModel.saveParlay).not.toHaveBeenCalled();
   });
 
+  it('refuses a line left off the board, such as a D/ST to score first', async () => {
+    const dstFirst = line('line-dst', sunday, {
+      market: 'player_1st_td',
+      selection: 'Yes',
+      playerName: 'Dallas Cowboys D/ST',
+      point: null,
+      group: `event-${sunday.id}:first_td`,
+    });
+    vi.mocked(parlayLineModel.getParlayLinesByIds).mockResolvedValue([
+      thursdaySpread,
+      dstFirst,
+      mondaySpread,
+    ] as never);
+
+    const data = await bodyOf(await save('line-thu', 'line-dst', 'line-mon'));
+
+    expect(data.message).toContain('not on this week');
+    expect(parlayModel.saveParlay).not.toHaveBeenCalled();
+  });
+
   it('refuses a price that moved after the page loaded', async () => {
     vi.mocked(parlayLineModel.getParlayLinesByIds).mockResolvedValue([
       thursdaySpread,
@@ -225,7 +246,12 @@ describe('games.parlay-challenge.entries.$id', () => {
   it('will not change a parlay once it has locked', async () => {
     vi.setSystemTime(new Date('2026-10-09T01:00:00Z'));
     vi.mocked(parlayModel.getParlaysByUserAndWeek).mockResolvedValue([
-      { id: 'parlay-1', slot: 1, locksAt: thursday.gameStartTime },
+      {
+        id: 'parlay-1',
+        slot: 1,
+        locksAt: thursday.gameStartTime,
+        legs: [{ line: { nflGame: thursday } }],
+      },
     ] as never);
 
     const data = await bodyOf(await save('line-sun'));

@@ -88,7 +88,7 @@ export function ParlayBoardTable({
           playoffs ? 'bg-primary/10 text-primary' : 'bg-secondary',
         )}
       >
-        <span>{PHASE_LABEL[phase]} board</span>
+        <span>{PHASE_LABEL[phase]} Board</span>
         <span className='text-sm font-normal text-muted-foreground'>
           {SPAN[phase]}
         </span>

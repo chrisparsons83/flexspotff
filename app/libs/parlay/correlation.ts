@@ -224,7 +224,15 @@ export function hasSameGameLegs(legs: CorrelatedLeg[]): boolean {
 }
 
 /** P(every leg of one game wins), from their prices and correlations. */
-function jointProbability(legs: CorrelatedLeg[]): number {
+function jointProbability(unordered: CorrelatedLeg[]): number {
+  // The lattice's answer shifts slightly with the order of the legs, and the
+  // slip lists them in the order picked while saving reads the database's, so
+  // they are put in one order first.
+  const key = (leg: CorrelatedLeg) =>
+    [leg.market, leg.selection, leg.playerName, leg.priceAmerican].join('|');
+  const legs = [...unordered].sort((a, b) =>
+    key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0,
+  );
   const p = legs.map(leg => 1 / americanToDecimal(leg.priceAmerican));
   if (legs.length === 1) return p[0];
 
