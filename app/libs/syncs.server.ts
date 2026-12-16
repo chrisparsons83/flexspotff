@@ -36,6 +36,10 @@ import {
   upsertNflGame,
 } from '~/models/nflgame.server';
 import { getNflTeams } from '~/models/nflteam.server';
+import {
+  getNflGamesWithParlayLines,
+  moveParlayLinesToGame,
+} from '~/models/parlayline.server';
 import type { PlayerCreate } from '~/models/players.server';
 import { getPlayers, upsertPlayer } from '~/models/players.server';
 import {
@@ -60,6 +64,7 @@ import {
   getTeamGamesByYearAndWeek,
   updateTeamGame,
 } from '~/models/teamgame.server';
+import { LAST_REGULAR_SEASON_WEEK } from '~/utils/nfl-weeks';
 import { isRegularSeasonWeek } from '~/utils/seasonStructure';
 
 export async function syncAdp(league: League) {
@@ -147,14 +152,18 @@ export async function syncNflGameWeek(
   const games = (await Promise.all(promises)).flatMap(result => result.scores);
 
   // If we don't have any weeks created, this is where we create the weeks for the season.
+  // Only the regular season has season weeks; postseason games are stored
+  // without one.
   if (seasonWeeks.length === 0) {
-    const weekStart = games.reduce<Map<number, Date>>((acc, cur) => {
-      const curDate = DateTime.fromISO(cur.metadata.date_time).toJSDate();
-      const accDate =
-        acc.get(cur.week) || DateTime.now().plus({ years: 10 }).toJSDate();
-      acc.set(cur.week, curDate < accDate ? curDate : accDate);
-      return acc;
-    }, new Map());
+    const weekStart = games
+      .filter(game => game.week <= LAST_REGULAR_SEASON_WEEK)
+      .reduce<Map<number, Date>>((acc, cur) => {
+        const curDate = DateTime.fromISO(cur.metadata.date_time).toJSDate();
+        const accDate =
+          acc.get(cur.week) || DateTime.now().plus({ years: 10 }).toJSDate();
+        acc.set(cur.week, curDate < accDate ? curDate : accDate);
+        return acc;
+      }, new Map());
     const weekUpdatePromises: Promise<SeasonWeek>[] = [];
     for (const [week, firstGameDate] of weekStart.entries()) {
       const firstGameDateLuxon = DateTime.fromJSDate(firstGameDate).setZone(
@@ -210,7 +219,9 @@ export async function syncNflGameWeek(
     await removeGamesSleeperNoLongerLists(year, weeks, games);
   }
 
-  return true;
+  // What Sleeper listed, so a caller can tell a game it dropped from one
+  // still to be played. Empty when Sleeper answered with nothing.
+  return { listedGameIds: new Set(games.map(game => game.game_id)) };
 }
 
 /**
@@ -263,6 +274,7 @@ async function removeGamesSleeperNoLongerLists(
   await deleteLocksGamesWithPicks(locksGameIds);
 
   const playerPicks = await movePlayerPicksToRealGames(year, staleGameIds);
+  const parlayGames = await moveParlayLinesToRealGames(year, staleGameIds);
 
   const { count } = await deleteUnreferencedNflGames(staleGameIds);
   if (
@@ -273,9 +285,44 @@ async function removeGamesSleeperNoLongerLists(
     staleGameIds.length > 0
   ) {
     console.warn(
-      `NFL schedule sync for ${year}: removed ${poolGameIds.length} spread pool game(s), ${locksGameIds.length} locks game(s) and ${count} of ${staleGameIds.length} NFL game(s) Sleeper no longer lists; moved ${playerPicks.moved} and removed ${playerPicks.removed} DFS Survivor or QB Streaming pick(s).`,
+      `NFL schedule sync for ${year}: removed ${poolGameIds.length} spread pool game(s), ${locksGameIds.length} locks game(s) and ${count} of ${staleGameIds.length} NFL game(s) Sleeper no longer lists; moved ${playerPicks.moved} and removed ${playerPicks.removed} DFS Survivor or QB Streaming pick(s); moved the Parlay Challenge lines of ${parlayGames.moved} game(s), and kept ${parlayGames.kept} game(s) with lines and no reissued game, whose lines Score Week voids.`,
     );
   }
+}
+
+/**
+ * Points the Parlay Challenge lines on a stale game at the game Sleeper
+ * reissued for it: the same two teams in the same week. Saved parlays keep
+ * their legs, and the stale game, left with nothing on it, is deleted. A game
+ * with no reissue, such as one postponed out of the week, keeps its lines and
+ * is not deleted, since that would delete the legs with it; Score Week voids
+ * its lines once the game is a day past kickoff, so no admin is needed.
+ *
+ * Score Week also calls this for the games it finds dropped, so a reissued
+ * game takes the lines even when no admin sync has run.
+ */
+export async function moveParlayLinesToRealGames(
+  year: number,
+  staleGameIds: string[],
+) {
+  const stale = new Set(staleGameIds);
+  let moved = 0;
+  let kept = 0;
+  for (const game of await getNflGamesWithParlayLines(staleGameIds)) {
+    const reissued = (await getWeekNflGames(year, game.week)).find(
+      real =>
+        !stale.has(real.id) &&
+        real.homeTeamId === game.homeTeamId &&
+        real.awayTeamId === game.awayTeamId,
+    );
+    if (reissued) {
+      await moveParlayLinesToGame(game.id, reissued.id);
+      moved++;
+    } else {
+      kept++;
+    }
+  }
+  return { moved, kept };
 }
 
 /**

@@ -22,3 +22,5 @@ tsconfig.tsbuildinfo
 
 # Agent ticket worktrees
 .worktrees/
+
+.DS_Store

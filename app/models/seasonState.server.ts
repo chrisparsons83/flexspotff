@@ -1,5 +1,6 @@
 import { prisma } from '~/db.server';
 import { getCurrentSeason } from '~/models/season.server';
+import { LAST_REGULAR_SEASON_WEEK } from '~/utils/nfl-weeks';
 import {
   NO_SEASON_IN_PROGRESS,
   nflRegularSeasonWeeks,
@@ -49,7 +50,9 @@ async function computeSeasonState(now: Date): Promise<SeasonState> {
 
   const weeks = await prisma.nFLGame.groupBy({
     by: ['week'],
-    where: { year: season.year },
+    // The fantasy season ends with the regular season, so postseason games
+    // do not keep it running.
+    where: { year: season.year, week: { lte: LAST_REGULAR_SEASON_WEEK } },
     _max: { gameStartTime: true },
   });
   const lastKickoffByWeek = weeks.flatMap(week =>

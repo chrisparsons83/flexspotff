@@ -1,6 +1,11 @@
 import { dfsSurvivorScorer } from './dfs-survivor.server';
 import { locksChallengeOpener } from './locks-opening.server';
 import { locksChallengeScorer } from './locks.server';
+import {
+  alertIncompleteBracket,
+  parlayChallengeOpener,
+} from './parlay-opening.server';
+import { parlayChallengeScorer } from './parlay.server';
 import { spreadPoolOpener } from './pool-opening.server';
 import { poolScorer } from './pool.server';
 import { qbStreamingScorer } from './qb-streaming.server';
@@ -12,10 +17,16 @@ import type {
 } from './types';
 import { scoringCandidateWeeks } from './weeks';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
+import { PLAYOFF_GAMES } from '~/libs/parlay/launch';
 import { syncNflGameWeek } from '~/libs/syncs.server';
 import { getCurrentNflWeek, getWeekNflGames } from '~/models/nflgame.server';
 import { getCurrentSeason } from '~/models/season.server';
 import { LAST_AUTOMATED_WEEK } from '~/utils/helpers';
+import {
+  FIRST_POSTSEASON_WEEK,
+  LAST_REGULAR_SEASON_WEEK,
+  SUPER_BOWL_WEEK,
+} from '~/utils/nfl-weeks';
 
 /**
  * The scoring phase's per-game modules, one line per game. Each module owns its
@@ -26,6 +37,7 @@ const SCORING_GAMES: SideGameScorer[] = [
   poolScorer,
   qbStreamingScorer,
   dfsSurvivorScorer,
+  parlayChallengeScorer,
 ];
 
 /**
@@ -35,6 +47,7 @@ const SCORING_GAMES: SideGameScorer[] = [
 const OPENING_GAMES: SideGameOpener[] = [
   locksChallengeOpener,
   spreadPoolOpener,
+  parlayChallengeOpener,
 ];
 
 /**
@@ -65,6 +78,7 @@ export async function syncSideGameWeeks(
   const currentWeek = await getCurrentNflWeek(season.year, now);
 
   await scoreDueWeeks(season.year, scoringCandidateWeeks(currentWeek), report);
+  await scorePlayoffWeeks(season.year, currentWeek, report);
   await openDueWeeks(season.year, currentWeek, now, report);
 
   report.message = summarise(report);
@@ -80,9 +94,10 @@ async function scoreDueWeeks(
   year: number,
   weeks: number[],
   report: SideGameSyncReport,
+  games: SideGameScorer[] = SCORING_GAMES,
 ) {
   for (const week of weeks) {
-    for (const game of SCORING_GAMES) {
+    for (const game of games) {
       let action: SideGameAction;
       let warning: string | undefined;
       try {
@@ -107,10 +122,29 @@ async function scoreDueWeeks(
 }
 
 /**
+ * The playoffs, scored for the Parlay Challenge alone, as the regular season
+ * is: each Monday night, a round whose games are all complete. Through the
+ * playoffs the current week stays on 18, so every round is a candidate then;
+ * the scorer skips a round that does not exist, is not open, or is scored, and
+ * waits on one still in play. Scoring reads Sleeper only, never the Odds API.
+ */
+async function scorePlayoffWeeks(
+  year: number,
+  currentWeek: number | null,
+  report: SideGameSyncReport,
+) {
+  if (currentWeek !== LAST_REGULAR_SEASON_WEEK) return;
+  const weeks = Object.keys(PLAYOFF_GAMES).map(Number).reverse();
+  await scoreDueWeeks(year, weeks, report, [parlayChallengeScorer]);
+}
+
+/**
  * The opening phase runs after scoring, so a Tuesday-morning run scores the
  * week just finished before opening the next one.
  *
- * Only the coming NFL week is considered, within weeks 1-17. The stored
+ * Only the coming NFL week is considered. Weeks 1-17 go to every opener;
+ * past week 17 only the Parlay Challenge opens, in the playoffs (see
+ * `openPlayoffWeek`). The stored
  * schedule decides which week that is: normally `getCurrentNflWeek` already
  * points at the next week, but on the Tuesday morning before its games have
  * been stored it still points at the finished week, and every one of those
@@ -127,18 +161,107 @@ async function openDueWeeks(
   now: Date,
   report: SideGameSyncReport,
 ) {
-  if (currentWeek === null || currentWeek > LAST_AUTOMATED_WEEK) return;
+  if (currentWeek === null) return;
 
   const week = await comingNflWeek(year, currentWeek, now);
-  if (week === null || week > LAST_AUTOMATED_WEEK) return;
+  if (week > LAST_AUTOMATED_WEEK) {
+    await openPlayoffWeek(year, week, now, report);
+    return;
+  }
 
   await syncNflGameWeek(year, [week]);
   const games = await getWeekNflGames(year, week);
   if (games.length === 0) return;
 
-  const firstGameStart = games[0].gameStartTime;
+  await runOpeners(
+    OPENING_GAMES,
+    year,
+    week,
+    games[0].gameStartTime,
+    now,
+    report,
+  );
+}
 
-  for (const game of OPENING_GAMES) {
+/**
+ * Week 18 and the playoffs, for the Parlay Challenge alone: the other side
+ * games stop at week 17 (ADR 0001).
+ *
+ * `getCurrentNflWeek` reads weeks 1 to 18 only, so through the playoffs it
+ * stays on 18. The coming round is found from Sleeper instead: each round from
+ * the first after week 18 is synced in turn, a round whose games have all
+ * kicked off is passed over, and the first with a game still to play is the
+ * coming one. A round with no games yet stops the search: Sleeper lists its
+ * matchups as "TBD" until the round before is over, and those are never
+ * stored. So does a round Sleeper lists only part of; if it is still short by
+ * the Wednesday morning after the round before, one admin alert goes out.
+ * None of this calls the Odds API; the opener decides that.
+ */
+async function openPlayoffWeek(
+  year: number,
+  fromWeek: number,
+  now: Date,
+  report: SideGameSyncReport,
+) {
+  for (
+    let week = Math.max(fromWeek, FIRST_POSTSEASON_WEEK);
+    week <= SUPER_BOWL_WEEK;
+    week++
+  ) {
+    await syncNflGameWeek(year, [week]);
+    const games = await getWeekNflGames(year, week);
+    if (games.length > 0 && games.every(game => game.gameStartTime <= now)) {
+      continue;
+    }
+    if (games.length < (PLAYOFF_GAMES[week] ?? 1)) {
+      await alertShortRound(year, week, games.length, now, report);
+      return;
+    }
+
+    await runOpeners(
+      [parlayChallengeOpener],
+      year,
+      week,
+      games[0].gameStartTime,
+      now,
+      report,
+    );
+    return;
+  }
+}
+
+/**
+ * The one alert for a playoff round Sleeper still lists only part of; see
+ * `alertIncompleteBracket`. A failure is reported, never thrown.
+ */
+async function alertShortRound(
+  year: number,
+  week: number,
+  storedGames: number,
+  now: Date,
+  report: SideGameSyncReport,
+) {
+  try {
+    const outcome = await alertIncompleteBracket(year, week, storedGames, now);
+    if (outcome.warning) report.warnings.push(outcome.warning);
+  } catch (error) {
+    report.errors.push(`Parlay Challenge week ${week}: ${errorMessage(error)}`);
+  }
+}
+
+/**
+ * Runs each opener on one week. A game that throws is reported without
+ * stopping the others, mirroring scoring.
+ */
+async function runOpeners(
+  openers: SideGameOpener[],
+  year: number,
+  week: number,
+  firstGameStart: Date,
+  now: Date,
+  report: SideGameSyncReport,
+) {
+  for (const game of openers) {
     let action: SideGameAction;
     try {
       const outcome = await game.openWeek(year, week, firstGameStart, now);
@@ -168,7 +291,7 @@ async function comingNflWeek(
   year: number,
   currentWeek: number,
   now: Date,
-): Promise<number | null> {
+): Promise<number> {
   const games = await getWeekNflGames(year, currentWeek);
   const finished =
     games.length === 0 || games.every(game => game.gameStartTime <= now);

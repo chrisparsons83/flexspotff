@@ -15,6 +15,7 @@ export default function ThisWeek({
   entry,
   standingsHref,
   standingsWeek = week ?? undefined,
+  weekLabel = week => `Week ${week}`,
   children,
 }: {
   week: number | null;
@@ -32,6 +33,8 @@ export default function ThisWeek({
   standingsHref?: string;
   /** The week those standings are for. Defaults to this week. */
   standingsWeek?: number;
+  /** How a week is named, e.g. a playoff round. */
+  weekLabel?: (week: number) => string;
   children?: ReactNode;
 }) {
   if (week === null) {
@@ -44,11 +47,13 @@ export default function ThisWeek({
 
   return (
     <Section
-      title={`Week ${week}`}
+      title={weekLabel(week)}
       description={status}
       action={
         standingsHref && (
-          <Link to={standingsHref}>Week {standingsWeek} Standings</Link>
+          <Link to={standingsHref}>
+            {weekLabel(standingsWeek ?? week)} Standings
+          </Link>
         )
       }
     >
@@ -83,8 +88,8 @@ export default function ThisWeek({
           <Link to={entryHref} variant='quiet'>
             {entryLabel ??
               (entry?.saved
-                ? `Change Your Week ${week} Picks`
-                : `Make Your Week ${week} Picks`)}
+                ? `Change Your ${weekLabel(week)} Picks`
+                : `Make Your ${weekLabel(week)} Picks`)}
           </Link>
         </Button>
       )}

@@ -8,6 +8,7 @@ import * as leagueModel from '~/models/league.server';
 import * as locksGameModel from '~/models/locksgame.server';
 import * as nflGameModel from '~/models/nflgame.server';
 import * as nflTeamModel from '~/models/nflteam.server';
+import * as parlayLineModel from '~/models/parlayline.server';
 import * as playerModel from '~/models/players.server';
 import * as poolGameModel from '~/models/poolgame.server';
 import * as qbOptionModel from '~/models/qbstreamingweekoption.server';
@@ -25,6 +26,7 @@ vi.mock('~/models/locksgame.server');
 vi.mock('~/models/qbstreamingweekoption.server');
 vi.mock('~/models/nflgame.server');
 vi.mock('~/models/nflteam.server');
+vi.mock('~/models/parlayline.server');
 vi.mock('~/models/poolgame.server');
 vi.mock('~/models/season.server');
 vi.mock('~/models/seasonWeek.server');
@@ -122,6 +124,67 @@ describe('syncNflGameWeek', () => {
     vi.mocked(
       qbOptionModel.getUnscoredQBStreamingWeekOptions,
     ).mockResolvedValue([]);
+    vi.mocked(parlayLineModel.getNflGamesWithParlayLines).mockResolvedValue([]);
+  });
+
+  it('moves parlay lines to the game Sleeper reissued, so saved parlays keep their legs', async () => {
+    vi.mocked(sleeperApi.getNflScores).mockResolvedValue({
+      scores: [sleeperGame('reissued', 6)],
+    });
+    vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue([
+      {
+        id: 'game-new',
+        sleeperGameId: 'reissued',
+        homeTeamId: 'sea',
+        awayTeamId: 'sf',
+      },
+      {
+        id: 'game-old',
+        sleeperGameId: 'old',
+        homeTeamId: 'sea',
+        awayTeamId: 'sf',
+      },
+    ] as never);
+    vi.mocked(parlayLineModel.getNflGamesWithParlayLines).mockResolvedValue([
+      { id: 'game-old', week: 6, homeTeamId: 'sea', awayTeamId: 'sf' },
+    ]);
+
+    await syncNflGameWeek(2026, [6], { removeStaleGames: true });
+
+    expect(parlayLineModel.moveParlayLinesToGame).toHaveBeenCalledWith(
+      'game-old',
+      'game-new',
+    );
+    expect(nflGameModel.deleteUnreferencedNflGames).toHaveBeenCalledWith([
+      'game-old',
+    ]);
+  });
+
+  it('keeps parlay lines on a stale game with no reissue, for Score Week to void', async () => {
+    vi.mocked(sleeperApi.getNflScores).mockResolvedValue({
+      scores: [sleeperGame('other', 6)],
+    });
+    vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue([
+      {
+        id: 'game-other',
+        sleeperGameId: 'other',
+        homeTeamId: 'kc',
+        awayTeamId: 'den',
+      },
+      {
+        id: 'game-old',
+        sleeperGameId: 'old',
+        homeTeamId: 'sea',
+        awayTeamId: 'sf',
+      },
+    ] as never);
+    vi.mocked(parlayLineModel.getNflGamesWithParlayLines).mockResolvedValue([
+      { id: 'game-old', week: 6, homeTeamId: 'sea', awayTeamId: 'sf' },
+    ]);
+
+    await syncNflGameWeek(2026, [6], { removeStaleGames: true });
+
+    expect(parlayLineModel.moveParlayLinesToGame).not.toHaveBeenCalled();
   });
 
   it('removes a game Sleeper no longer lists, and its spread pool and locks games', async () => {
@@ -178,6 +241,39 @@ describe('syncNflGameWeek', () => {
       'locks-moved',
     ]);
     expect(nflGameModel.deleteUnreferencedNflGames).toHaveBeenCalledWith([]);
+  });
+
+  it('stores a postseason round under its own week, and makes no season week from it', async () => {
+    vi.mocked(seasonWeekModel.getSeasonWeeksBySeason).mockResolvedValue([]);
+    // Sleeper's client has already renumbered the Wild Card round as 19.
+    vi.mocked(sleeperApi.getNflScores).mockResolvedValue({
+      scores: [
+        { ...sleeperGame('202530126', 19), status: 'complete' },
+        {
+          ...sleeperGame('202530100', 19),
+          metadata: {
+            home_team: 'TBD',
+            away_team: 'SF',
+            date_time: '2027-01-11T01:15:00Z',
+          },
+        },
+      ],
+    });
+
+    await syncNflGameWeek(2026, [19]);
+
+    expect(sleeperApi.getNflScores).toHaveBeenCalledWith(2026, 19);
+    // The placeholder's TBD matches no team, so only the real game is kept.
+    expect(nflGameModel.upsertNflGame).toHaveBeenCalledTimes(1);
+    expect(nflGameModel.upsertNflGame).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sleeperGameId: '202530126',
+        week: 19,
+        year: 2026,
+        status: 'complete',
+      }),
+    );
+    expect(seasonWeekModel.createSeasonWeek).not.toHaveBeenCalled();
   });
 
   it('leaves a week alone when Sleeper returns no games for it', async () => {
