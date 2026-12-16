@@ -30,7 +30,19 @@ type Props = {
   nameHeading?: string;
   rankHeading?: string;
   emptyMessage?: string;
+  /**
+   * Cuts a name too long for the room the other columns leave, with an
+   * ellipsis, rather than letting the table scroll sideways. Off by default so
+   * the public boards render as they always have.
+   *
+   * The table adds no hover text, so a `name` that may be cut has to carry its
+   * own `title`.
+   */
+  truncateNames?: boolean;
 };
+
+/** A column that takes only its content's width, leaving the rest to the name. */
+const FIT_CONTENT = 'w-px whitespace-nowrap';
 
 /**
  * The one leaderboard table.
@@ -45,6 +57,7 @@ export default function LeaderboardTable({
   nameHeading = 'Manager',
   rankHeading = 'Rank',
   emptyMessage = 'No scores recorded yet.',
+  truncateNames = false,
 }: Props) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
@@ -87,10 +100,30 @@ export default function LeaderboardTable({
         return (
           <Fragment key={entry.id}>
             <tr>
-              <td className='text-right text-muted-foreground'>{entry.rank}</td>
-              <td>
-                <div className='flex items-center gap-2'>
-                  {entry.name}
+              <td
+                className={cn(
+                  'text-right text-muted-foreground',
+                  truncateNames && FIT_CONTENT,
+                )}
+              >
+                {entry.rank}
+              </td>
+              <td className={truncateNames ? 'w-full max-w-0' : undefined}>
+                <div
+                  className={cn(
+                    'flex items-center gap-2',
+                    truncateNames && 'min-w-0',
+                  )}
+                >
+                  {truncateNames ? (
+                    // A linked name is cut on the link itself, with room
+                    // around it here, so this clip leaves its focus ring whole.
+                    <div className='-m-1 min-w-0 truncate p-1 [&_a]:block [&_a]:truncate'>
+                      {entry.name}
+                    </div>
+                  ) : (
+                    entry.name
+                  )}
                   {entry.details && (
                     <button
                       type='button'
@@ -99,6 +132,7 @@ export default function LeaderboardTable({
                       aria-label={isExpanded ? 'Hide details' : 'Show details'}
                       className={cn(
                         'inline-flex size-8 items-center justify-center text-muted-foreground hover:bg-secondary hover:text-foreground',
+                        truncateNames && 'shrink-0',
                         FOCUS_RING,
                       )}
                     >
@@ -123,7 +157,7 @@ export default function LeaderboardTable({
               {entry.values.map((value, valueIndex) => (
                 <td
                   key={valueHeadings[valueIndex] ?? valueIndex}
-                  className='text-right'
+                  className={cn('text-right', truncateNames && FIT_CONTENT)}
                 >
                   {value}
                 </td>

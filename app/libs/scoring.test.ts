@@ -77,20 +77,26 @@ describe('syncCurrentWeekScores', () => {
     const report = await syncCurrentWeekScores();
 
     expect(syncs.syncSleeperWeeklyScores).toHaveBeenCalledWith(2026, 3);
-    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3);
+    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3, 'live');
     expect(guillotineSync.syncActiveGuillotineLeagues).toHaveBeenCalledWith(
       2026,
+      { trigger: 'monitor' },
     );
     expect(report.scoresResynced).toBe(true);
   });
 
-  // An admin pressing "resync" on a quiet Tuesday means it, usually to pick up
-  // a Sleeper stat correction days after the games ended.
+  // An admin pressing "resync" on a quiet Tuesday means it, usually to rewrite a
+  // week older than the current and previous ones the hourly sync covers.
   it('resyncs on request even with no game in progress', async () => {
     const report = await syncCurrentWeekScores({ force: true });
 
     expect(syncs.syncSleeperWeeklyScores).toHaveBeenCalledWith(2026, 3);
-    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3);
+    expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3, 'admin');
+    // So guillotine leagues get a Full Sync rather than a Live-Week Sync.
+    expect(guillotineSync.syncActiveGuillotineLeagues).toHaveBeenCalledWith(
+      2026,
+      { trigger: 'admin' },
+    );
     expect(report.scoresResynced).toBe(true);
   });
 

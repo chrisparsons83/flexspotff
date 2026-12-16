@@ -27,6 +27,7 @@ import {
 import { authenticator, requireAdmin } from '~/services/auth.server';
 import type { Leagues } from '~/utils/constants';
 import { isLeagueName } from '~/utils/constants';
+import { isDiscordPostingOn } from '~/utils/discord-posting';
 
 type ActionData = {
   message?: string;
@@ -109,7 +110,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   // Each league posts to its own channel, so the warning names the leagues that
   // have nowhere to post rather than a single missing setting.
-  const channelIds = leagueWaiverChannelIds();
+  const channelIds = await leagueWaiverChannelIds();
   const unconfiguredLeagues = leagues
     .filter(league => !channelIds[league.name.toLowerCase() as Leagues])
     .map(league => league.name);
@@ -130,11 +131,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     week,
     byLeague,
     unconfiguredLeagues,
+    discordPostingOn: isDiscordPostingOn(),
   });
 };
 
 export default function AdminWaiversIndex() {
-  const { year, week, byLeague, unconfiguredLeagues } =
+  const { year, week, byLeague, unconfiguredLeagues, discordPostingOn } =
     useLoaderData<typeof loader>();
   const actionData = useActionData<ActionData>();
   const navigation = useNavigation();
@@ -144,7 +146,9 @@ export default function AdminWaiversIndex() {
   // Only dead when nothing can post; a single unmapped league still leaves the
   // other four worth posting.
   const nothingToPostTo =
-    byLeague.length === 0 || unconfiguredLeagues.length === byLeague.length;
+    !discordPostingOn ||
+    byLeague.length === 0 ||
+    unconfiguredLeagues.length === byLeague.length;
 
   return (
     <Section title='Waiver Reports'>
@@ -153,6 +157,13 @@ export default function AdminWaiversIndex() {
       )}
       {actionData?.error && (
         <Alert message={actionData.error} status='error' className='mb-6' />
+      )}
+      {!discordPostingOn && (
+        <Alert
+          message='Discord posting is off here, so reports cannot be posted.'
+          status='warning'
+          className='mb-6'
+        />
       )}
       {unconfiguredLeagues.length > 0 && (
         <Alert

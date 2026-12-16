@@ -25,6 +25,19 @@ model D12League {
   name            String
   sleeperLeagueId String @unique
 
+  /// The league's lineup shape and whether Sleeper calls it best ball, kept so
+  /// a live run can score a week without re-reading them every five minutes.
+  rosterPositions String[]
+  bestBall        Boolean  @default(false)
+
+  /// Sleeper roster ID -> Sleeper owner ID, stored when the league is
+  /// refreshed. Null until the first refresh, which forces one.
+  rosterOwners Json?
+
+  /// When rosterPositions, bestBall and rosterOwners were last read from
+  /// Sleeper. A live run re-reads them once this is over a day old.
+  settingsRefreshedAt DateTime?
+
   season      D12Season @relation(fields: [d12SeasonId], references: [id], onDelete: Cascade)
   d12SeasonId String
 
@@ -119,6 +132,9 @@ model GuillotineLeague {
   lastScoredWeek Int       @default(0)
   isComplete     Boolean   @default(false)
   lastSyncedAt   DateTime?
+  /// When the last Full Sync finished. A Live-Week Sync only reads the Live
+  /// Week and the one before it, so it leans on this being recent.
+  lastFullSyncAt DateTime?
 
   season             GuillotineSeason @relation(fields: [guillotineSeasonId], references: [id], onDelete: Cascade)
   guillotineSeasonId String
@@ -1479,6 +1495,7 @@ model User {
   memberAliases        MemberAlias[]
   nameHistory          UserNameHistory[]
   siteSettingsUpdated  SiteSetting[]
+  writeupsPosted       Writeup[]
 
   @@index([mergedIntoId])
 }
@@ -1662,4 +1679,58 @@ model SiteSetting {
   updatedAt   DateTime @updatedAt
   updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   updatedById String?
+}
+
+enum WriteupGame {
+  QB_STREAMING
+  SPREAD_POOL
+  LOCKS
+  DFS_SURVIVOR
+  SURVIVOR
+}
+
+enum WriteupState {
+  DRAFT
+  POSTED
+  SKIPPED
+}
+
+/// What an admin wrote about one side game week, posted to that game's Discord
+/// channel with its standings. No row means nobody has started it.
+model Writeup {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  game WriteupGame
+  year Int
+  week Int
+
+  text             String       @default("")
+  includeBreakdown Boolean      @default(true)
+  state            WriteupState @default(DRAFT)
+
+  postedAt   DateTime?
+  postedBy   User?     @relation(fields: [postedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  postedById String?
+
+  /// Who {winner} and {leader} named when the writeup was first posted, so a
+  /// later score correction never renames them. Kept as Discord IDs and names
+  /// rather than members, since that is what the message holds.
+  placeholders     Json?
+  /// The channel the messages are in, which may no longer be the one set.
+  channelId        String?
+  /// Every message sent so far, in order. A draft with some is a post that
+  /// failed partway.
+  messageIds       String[]
+  /// The Discord IDs already pinged, so a retry never pings them again.
+  pingedDiscordIds String[]
+  /// Discord no longer has the messages, so it can only be posted again.
+  messagesGone     Boolean   @default(false)
+  /// Set while a post or edit is being sent, so two at once can't send it
+  /// twice. It is a time so that a crash does not hold it forever.
+  sendingUntil     DateTime?
+
+  @@unique([game, year, week])
+  @@index([postedById])
 }

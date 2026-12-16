@@ -41,7 +41,13 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
     name: 'monitor-scores',
     cron: '*/5 * * * *',
     description:
-      'Syncs NFL game state every 5 minutes, and resyncs league, D12, guillotine and best ball scores, and DFS Survivor player points, whenever games are in progress.',
+      'Syncs NFL game state every 5 minutes, and resyncs league, D12, guillotine and best ball scores, and DFS Survivor player points, whenever games are in progress. Between games, sync-league-scores picks up late scoring and Sleeper stat corrections for the current and previous week; the admin Resync buttons are only needed for older weeks.',
+  },
+  {
+    name: 'sync-league-scores',
+    cron: '30 * * * *',
+    description:
+      'Syncs league and Cup scores for the current and previous NFL week, picking up late in-game scoring and Sleeper stat corrections between games. Hourly at :30, skipping a week whose games are in progress.',
   },
   {
     name: 'sync-d12-scores',
@@ -53,13 +59,13 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
     name: 'sync-guillotine',
     cron: '40 * * * *',
     description:
-      'Syncs every guillotine league still running this season - chops, waiver claims and scores - so a Monday-night or Tuesday chop, and the waiver run just after midnight Thursday Pacific, show up without waiting for games. Hourly at :40.',
+      'Syncs every guillotine league still running this season - chops, waiver claims and scores - so a Monday-night or Tuesday chop, and the waiver run just after midnight Thursday Pacific, show up without waiting for games. Stands down while games are live, since the score monitor syncs every league every 5 minutes then. Hourly at :40.',
   },
   {
     name: 'sync-best-ball',
     cron: '25 * * * *',
     description:
-      "Syncs this season's Autodraft Best Ball Mania league - weekly best-ball scores and points for - picking up Sleeper's stat corrections between games. Hourly at :25.",
+      "Syncs this season's Autodraft Best Ball Mania league - weekly best-ball scores and points for - picking up Sleeper's stat corrections between games. Stands down while games are live, since the score monitor syncs it every 5 minutes then. Hourly at :25.",
   },
   {
     name: 'sync-survivor',

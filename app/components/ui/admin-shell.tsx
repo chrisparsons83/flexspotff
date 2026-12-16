@@ -38,6 +38,7 @@ const groups: {
       { label: 'Parlay Challenge', to: '/admin/parlay-challenge' },
       { label: 'DFS Survivor', to: '/admin/dfs-survivor' },
       { label: 'Waiver Reports', to: '/admin/waivers' },
+      { label: 'Writeups', to: '/admin/writeups' },
     ],
   },
   {

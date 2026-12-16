@@ -36,6 +36,22 @@ export async function getSurvivorPoolWithEntries(id: string) {
   });
 }
 
+/** A season's pools, in the order they ran, for their weekly writeups. */
+export async function getSurvivorPoolsByYear(year: number) {
+  return prisma.survivorPool.findMany({
+    where: { year },
+    orderBy: { startWeek: 'asc' },
+    include: {
+      entries: {
+        include: {
+          user: { select: { id: true, discordId: true, discordName: true } },
+          picks: { orderBy: { week: 'asc' } },
+        },
+      },
+    },
+  });
+}
+
 /** Every pool with its winners and how many entered, for the history page. */
 export async function getSurvivorHistory() {
   return prisma.survivorPool.findMany({

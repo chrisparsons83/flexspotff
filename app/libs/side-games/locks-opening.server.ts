@@ -58,8 +58,9 @@ export const locksChallengeOpener: SideGameOpener = {
 
 /**
  * Posts the one alert for a failed open of an existing week and records it.
- * The marker is set only when the post returned: a Discord outage must leave it
- * unset so the next run retries the alert.
+ * The marker is set only when the alert was posted: a Discord outage, or a run
+ * with posting off or no channel set, must leave it unset so a later run still
+ * sends the alert.
  */
 async function failOpen(
   locksWeek: LocksWeek,
@@ -75,7 +76,7 @@ async function failOpen(
       `**Locks Challenge** week ${week} failed to open: ${reason}`,
     );
     if (result.status === 'skipped') console.warn(result.reason);
-    posted = true;
+    posted = result.status === 'posted';
   } catch (error) {
     warning = `Admin alert failed for Locks Challenge week ${week}: ${errorMessage(
       error,

@@ -25,11 +25,10 @@ import type { OmniScoreCreate } from '~/models/omniscore.server';
 import { createOmniScore } from '~/models/omniscore.server';
 import { getOmniSeason } from '~/models/omniseason.server';
 import { getActiveSports } from '~/models/omnisport.server';
+import { getSettingValues } from '~/models/siteSetting.server';
 import { authenticator, requireAdmin } from '~/services/auth.server';
-import { envSchema } from '~/utils/helpers';
 
 const OMNI_YEAR = 2025;
-const env = envSchema.parse(process.env);
 
 interface DiscordScoringUpdate {
   id: string;
@@ -112,10 +111,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
       await Promise.all(updatesToSend);
 
-      if (
-        typeof env.OMNI_CHANNEL_ID === 'string' &&
-        scoringUpdatesToSendToDiscord.length > 0
-      ) {
+      const { omniChannelId, omniRoleId } = await getSettingValues([
+        'omniChannelId',
+        'omniRoleId',
+      ]);
+      if (omniChannelId && scoringUpdatesToSendToDiscord.length > 0) {
         const sport = await getActiveSports().then(sports =>
           sports.find(sport => sport.id === sportId),
         );
@@ -186,8 +186,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           ).length
         ) {
           // If uniqueUsers includes all players in the league, ping the role instead of individuals
-          contentText = env.OMNI_ROLE_ID
-            ? `Scoring update for <@&${env.OMNI_ROLE_ID}>`
+          contentText = omniRoleId
+            ? `Scoring update for <@&${omniRoleId}>`
             : 'Scoring update for everyone';
         } else {
           // Otherwise ping specific users
@@ -200,7 +200,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         // fail the whole action -- log and carry on.
         try {
           await sendMessageToChannel({
-            channelId: env.OMNI_CHANNEL_ID,
+            channelId: omniChannelId,
             messageData: {
               content: contentText,
               embeds: [embed],

@@ -11,15 +11,21 @@ import { Field } from '~/components/ui/field';
 import { Input } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
+import type {
+  SiteSettingDefinition,
+  SiteSettingKey,
+} from '~/models/siteSetting.server';
 import {
   getSettings,
-  isDiscordId,
   isSiteSettingKey,
+  LEAGUE_SETTING_KEYS,
   setSetting,
-  SITE_SETTING_KEYS,
+  settingValueError,
+  sharedSettingKeys,
   SITE_SETTINGS,
 } from '~/models/siteSetting.server';
 import { authenticator, requireAdmin } from '~/services/auth.server';
+import { isDiscordPostingOn } from '~/utils/discord-posting';
 import type { RouteHandle } from '~/utils/route-handle';
 import { timeAgo } from '~/utils/scheduler-health';
 
@@ -48,10 +54,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const setting = SITE_SETTINGS[key];
   const trimmed = value.trim();
-  if (trimmed && setting.kind === 'discordId' && !isDiscordId(trimmed)) {
+  const valueError = settingValueError(key, trimmed);
+  if (valueError) {
     return typedjson<ActionData>({
       key,
-      message: `${setting.label} must be a Discord ID: 17 to 20 digits.`,
+      message: valueError,
       status: 'error',
     });
   }
@@ -68,6 +75,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
     }
     case 'test': {
+      if (setting.kind !== 'channel') break;
       if (!trimmed) {
         return typedjson<ActionData>({
           key,
@@ -78,12 +86,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // Tests what is in the box, saved or not, so a channel can be checked
       // before anything starts posting to it.
       try {
-        await postAdminAlert(
+        const result = await postAdminAlert(
           `Test message from the FlexSpot FF admin settings page, sent by ${user.discordName}.`,
           trimmed,
         );
+        if (result.status === 'skipped') {
+          return typedjson<ActionData>({
+            key,
+            message: `No test message was sent. ${result.reason}.`,
+            status: 'error',
+          });
+        }
       } catch (error) {
-        console.error('Admin alert test failed:', error);
+        console.error('Test message failed:', error);
         return typedjson<ActionData>({
           key,
           message:
@@ -111,81 +126,142 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const saved = await getSettings();
   const now = new Date();
 
+  const toField = (key: SiteSettingKey) => {
+    const row = saved.find(setting => setting.key === key);
+    const { label, description, kind } = SITE_SETTINGS[key];
+    return {
+      key,
+      label,
+      description,
+      kind,
+      value: row?.value ?? '',
+      updated: row
+        ? `Last changed ${timeAgo(row.updatedAt, now)}${
+            row.updatedBy ? ` by ${row.updatedBy.discordName}` : ''
+          }.`
+        : null,
+    };
+  };
+
   return typedjson({
-    settings: SITE_SETTING_KEYS.map(key => {
-      const row = saved.find(setting => setting.key === key);
-      return {
-        key,
-        label: SITE_SETTINGS[key].label,
-        description: SITE_SETTINGS[key].description,
-        kind: SITE_SETTINGS[key].kind,
-        value: row?.value ?? '',
-        updated: row
-          ? `Last changed ${timeAgo(row.updatedAt, now)}${
-              row.updatedBy ? ` by ${row.updatedBy.discordName}` : ''
-            }.`
-          : null,
-      };
-    }),
+    discordPostingOn: isDiscordPostingOn(),
+    channels: sharedSettingKeys('channels').map(toField),
+    sideGames: sharedSettingKeys('sideGames').map(toField),
+    leagues: LEAGUE_SETTING_KEYS.map(({ league, keys }) => ({
+      league,
+      settings: keys.map(toField),
+    })),
+    sleeper: sharedSettingKeys('sleeper').map(toField),
   });
 };
 
-export default function AdminSettingsPage() {
-  const { settings } = useTypedLoaderData<typeof loader>();
+type SettingField = SiteSettingDefinition & {
+  key: SiteSettingKey;
+  value: string;
+  updated: string | null;
+};
+
+function SettingForm({ setting }: { setting: SettingField }) {
   const actionData = useTypedActionData<typeof action>();
   const navigation = useNavigation();
 
   return (
-    <Section title='Settings'>
-      {settings.map(setting => (
-        <Form
-          key={setting.key}
-          method='POST'
-          className='grid max-w-md gap-6'
-          aria-label={setting.label}
+    <Form
+      method='POST'
+      className='grid max-w-md content-start gap-6'
+      aria-label={setting.label}
+    >
+      {actionData?.key === setting.key && (
+        <Alert message={actionData.message} status={actionData.status} />
+      )}
+      <input type='hidden' name='key' value={setting.key} />
+      <Field
+        label={setting.label}
+        description={[setting.description, setting.updated]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <Input
+          name='value'
+          defaultValue={setting.value}
+          inputMode='numeric'
+          autoComplete='off'
+        />
+      </Field>
+      <div className='flex flex-wrap gap-3'>
+        <Button
+          type='submit'
+          name='_action'
+          value='save'
+          disabled={navigation.state !== 'idle'}
         >
-          {actionData?.key === setting.key && (
-            <Alert message={actionData.message} status={actionData.status} />
-          )}
-          <input type='hidden' name='key' value={setting.key} />
-          <Field
-            label={setting.label}
-            description={
-              setting.updated
-                ? `${setting.description} ${setting.updated}`
-                : setting.description
-            }
+          Save
+        </Button>
+        {setting.kind === 'channel' && (
+          <Button
+            type='submit'
+            variant='secondary'
+            name='_action'
+            value='test'
+            disabled={navigation.state !== 'idle'}
           >
-            <Input
-              name='value'
-              defaultValue={setting.value}
-              inputMode={setting.kind === 'discordId' ? 'numeric' : undefined}
-              autoComplete='off'
-            />
-          </Field>
-          <div className='flex flex-wrap gap-3'>
-            <Button
-              type='submit'
-              name='_action'
-              value='save'
-              disabled={navigation.state !== 'idle'}
-            >
-              Save
-            </Button>
-            {setting.kind === 'discordId' && (
-              <Button
-                type='submit'
-                variant='secondary'
-                name='_action'
-                value='test'
-                disabled={navigation.state !== 'idle'}
-              >
-                Send Test Message
-              </Button>
-            )}
-          </div>
-        </Form>
-      ))}
-    </Section>
+            Send Test Message
+          </Button>
+        )}
+      </div>
+    </Form>
+  );
+}
+
+export default function AdminSettingsPage() {
+  const { discordPostingOn, channels, sideGames, leagues, sleeper } =
+    useTypedLoaderData<typeof loader>();
+
+  return (
+    <>
+      {!discordPostingOn && (
+        <Alert
+          message='Discord posting is off here, so no messages are sent and no roles are assigned. It only turns on in production, with DISCORD_POSTING=on.'
+          status='warning'
+          className='mb-6'
+        />
+      )}
+      <Section title='Channels' className='mt-0'>
+        <div className='grid gap-10'>
+          {channels.map(setting => (
+            <SettingForm key={setting.key} setting={setting} />
+          ))}
+        </div>
+      </Section>
+      <Section
+        title='Side Game Channels'
+        description="Each game's weekly writeup posts to its channel. A writeup cannot be posted while its channel is empty."
+      >
+        <div className='grid gap-x-6 gap-y-10 md:grid-cols-2'>
+          {sideGames.map(setting => (
+            <SettingForm key={setting.key} setting={setting} />
+          ))}
+        </div>
+      </Section>
+      <Section
+        title='League Channels and Roles'
+        description="Each league's weekly waiver report posts to its channel, and its members are given its role when draft groups are announced."
+      >
+        <div className='grid gap-10'>
+          {leagues.map(({ league, settings }) => (
+            <div key={league} className='grid gap-6 md:grid-cols-2'>
+              {settings.map(setting => (
+                <SettingForm key={setting.key} setting={setting} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </Section>
+      <Section title='Sleeper'>
+        {sleeper.map(setting => (
+          <SettingForm key={setting.key} setting={setting} />
+        ))}
+      </Section>
+    </>
   );
 }

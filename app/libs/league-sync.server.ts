@@ -1,6 +1,5 @@
 import { syncAdp } from './syncs.server';
 import { DateTime } from 'luxon';
-import { env } from 'process';
 import { ZodError } from 'zod';
 import {
   getDraft,
@@ -10,6 +9,7 @@ import {
 } from '~/libs/sleeper/api.server';
 import { getOwnerToUserIdMap } from '~/libs/sleeper/owners.server';
 import { updateLeague, type League } from '~/models/league.server';
+import { getSetting } from '~/models/siteSetting.server';
 import { createTeam, getTeams, updateTeam } from '~/models/team.server';
 import { reclassifyRegularSeasonGames } from '~/models/teamgame.server';
 import { SLEEPER_ADMIN_ID } from '~/utils/constants';
@@ -38,6 +38,9 @@ export async function syncLeague(
     getDraft(league.sleeperDraftId),
   ]);
 
+  const adminSleeperId =
+    (await getSetting('sleeperAdminId')) ?? SLEEPER_ADMIN_ID;
+
   const sleeperTeams = rosters.map(team => ({
     ...team,
     owner_id: team.owner_id
@@ -45,7 +48,7 @@ export async function syncLeague(
       : team.league_id === '335507311525122048'
       ? // Ice did something stupid with his team in Champs this year so this fixes that
         '76491376673832960'
-      : SLEEPER_ADMIN_ID,
+      : adminSleeperId,
   }));
 
   // Get existing teams for this league
@@ -79,10 +82,7 @@ export async function syncLeague(
   const teamPromises = [];
   for (const sleeperTeam of sleeperTeams) {
     // Skip admin teams
-    if (
-      !sleeperTeam.owner_id ||
-      sleeperTeam.owner_id === env.FFDISCORDADMIN_SLEEPER_ID
-    ) {
+    if (!sleeperTeam.owner_id || sleeperTeam.owner_id === adminSleeperId) {
       continue;
     }
 

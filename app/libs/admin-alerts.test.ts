@@ -17,7 +17,15 @@ describe('splitDiscordMessage', () => {
     expect(messages.join('\n').split('\n')).toEqual(lines);
   });
 
-  it('hard-splits a single line longer than the limit', () => {
+  it('breaks a long line between words, so a mention is never cut', () => {
+    const line = `${'word '.repeat(399)}<@123456789012345678> won`;
+    const messages = splitDiscordMessage(line);
+
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toBe('<@123456789012345678> won');
+  });
+
+  it('hard-splits a single word longer than the limit', () => {
     const messages = splitDiscordMessage('x'.repeat(25), 10);
 
     expect(messages).toEqual(['x'.repeat(10), 'x'.repeat(10), 'x'.repeat(5)]);

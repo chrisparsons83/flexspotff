@@ -38,15 +38,19 @@ export type SyncReport = {
  * to exist twice - once in the scheduled monitor job and once in an API route -
  * and neither copy knew about D12, which is why the D12 leaderboard only moved
  * when an admin pressed a button.
+ *
+ * It only rescores while a game is in progress. The hourly `sync-league-scores`
+ * job covers the current and previous week between games, so the admin Resync
+ * buttons are only needed for weeks older than that window.
  */
 export async function syncCurrentWeekScores({
   force = false,
 }: {
   /**
    * Resync scores even when no game is in progress. The scheduled job leaves
-   * this off so a quiet Tuesday costs nothing, but a human pressing "resync"
-   * means it - usually to pick up a Sleeper stat correction days after the
-   * games ended.
+   * this off so a quiet Tuesday costs nothing. A human pressing "resync" means
+   * it, usually to rewrite a week older than the current and previous ones,
+   * which `sync-league-scores` already picks up on its own.
    */
   force?: boolean;
 } = {}): Promise<SyncReport> {
@@ -84,13 +88,18 @@ export async function syncCurrentWeekScores({
     // the same trigger. A D12 season only exists for years the game has run.
     const d12Season = await getD12SeasonByYear(year);
     if (d12Season) {
-      d12Errors = await syncD12Week(year, week);
+      // A forced resync is an admin's, so it re-reads each league's settings
+      // and owners rather than trusting what is stored.
+      d12Errors = await syncD12Week(year, week, force ? 'admin' : 'live');
     }
 
     // Guillotine leagues are Sleeper leagues on the same NFL week too. Only
     // leagues still running are touched, so this is free once a season ends.
     try {
-      guillotineErrors = await syncActiveGuillotineLeagues(year);
+      // A forced resync is an admin's, so it re-reads every week.
+      guillotineErrors = await syncActiveGuillotineLeagues(year, {
+        trigger: force ? 'admin' : 'monitor',
+      });
     } catch (e) {
       guillotineErrors = [e instanceof Error ? e.message : String(e)];
     }

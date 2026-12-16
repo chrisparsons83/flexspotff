@@ -74,7 +74,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         if (typeof leagueId !== 'string') throw new Error('Missing league');
         const league = await getGuillotineLeagueById(leagueId);
         if (!league) throw new Error('League not found');
-        const { warnings, unmatchedTeams } = await syncGuillotineLeague(league);
+        const { warnings, unmatchedTeams } = await syncGuillotineLeague(
+          league,
+          { trigger: 'admin' },
+        );
         return typedjson<ActionResult>({
           message: `Synced "${league.name}".${unmatchedNote(unmatchedTeams)}`,
           status:

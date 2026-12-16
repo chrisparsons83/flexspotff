@@ -88,6 +88,44 @@ describe('LeaderboardTable', () => {
     expect(within(first).getByText('Dragon')).toBeInTheDocument();
   });
 
+  it('cuts a long name with an ellipsis, keeping the expand control whole, when asked to', () => {
+    const long = 'Planks #DARNOLDMOGSURPOVERTYTEAM';
+    render(
+      <LeaderboardTable
+        entries={[
+          {
+            id: 'a',
+            rank: 1,
+            name: long,
+            values: ['12.00'],
+            details: <div>picks</div>,
+          },
+        ]}
+        valueHeadings={['Points']}
+        truncateNames
+      />,
+    );
+
+    const cut = screen.getByText(long).closest('.truncate');
+    expect(cut).not.toBeNull();
+    expect(cut).not.toContainElement(
+      screen.getByRole('button', { name: 'Show details' }),
+    );
+  });
+
+  it('leaves the name uncut by default', () => {
+    const { container } = render(
+      <LeaderboardTable entries={entries} valueHeadings={['Points For']} />,
+    );
+
+    expect(container.querySelector('.truncate')).toBeNull();
+    const nameCell = screen.getByText('greg_irl').closest('td')!;
+    expect(nameCell.hasAttribute('class')).toBe(false);
+    expect(nameCell.firstElementChild!.getAttribute('class')).toBe(
+      'flex items-center gap-2',
+    );
+  });
+
   it('shows the empty message rather than an empty table', () => {
     render(
       <LeaderboardTable

@@ -12,8 +12,10 @@ import { getCurrentSeason } from '~/models/season.server';
 import {
   FIRST_YEAR,
   Leagues,
+  leagueLabel,
   SERVER_DISCORD_ADMIN_ROLE_ID,
 } from '~/utils/constants';
+import { isDiscordPostingOn } from '~/utils/discord-posting';
 
 const WEEK_FIELD = 'week';
 const YEAR_FIELD = 'year';
@@ -53,7 +55,7 @@ export const data = new SlashCommandBuilder()
       .addChoices([
         { name: 'All', value: ALL_LEAGUES },
         ...Object.values(Leagues).map(league => ({
-          name: league.charAt(0).toUpperCase() + league.slice(1),
+          name: leagueLabel(league),
           value: league,
         })),
       ]),
@@ -109,7 +111,13 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     year = season.year;
   }
 
-  const channelIds = leagueWaiverChannelIds();
+  if (!preview && !isDiscordPostingOn()) {
+    return interaction.editReply(
+      'Discord posting is off here, so nothing can be posted. Try `preview: true`.',
+    );
+  }
+
+  const channelIds = await leagueWaiverChannelIds();
   if (!preview && !Object.values(channelIds).some(Boolean)) {
     return interaction.editReply(
       'No league waiver channels are configured, so there is nowhere to post. Try `preview: true`.',

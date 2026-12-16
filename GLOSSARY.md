@@ -29,6 +29,10 @@ automation's involvement. _Avoid_: automated, automatic, unmanaged
 rest of each unfinished game is expected to add. It gives way to the real score
 once the week is scored. _Avoid_: live score, estimate
 
+**Writeup**: An admin's written recap of one side game week, posted to that
+game's Discord channel with its standings. _Avoid_: review, recap, report,
+summary
+
 **Kickoff**: The moment an NFL game starts, when picks on that game lock.
 _Avoid_: game start, game time, launch
 
@@ -36,3 +40,21 @@ _Avoid_: game start, game time, launch
 
 **NFL week**: A numbered week of the NFL schedule, and what a side game week
 mirrors. _Avoid_: calendar week, game week
+
+**Stat correction**: A change Sleeper makes to a player's points for an NFL week
+after its games have ended. _Avoid_: rescore, adjustment, resync
+
+## Sleeper sync
+
+**Live Week**: The NFL week Sleeper has not finished scoring yet, meaning the
+one after its last scored week, while there is one to play. _Avoid_: current
+week, active week
+
+**Week Close**: Sleeper finishing scoring a week, seen as its last scored week
+moving forward. _Avoid_: rollover, week end
+
+**Full Sync**: Re-reading everything Sleeper has on a league for every week of
+the season and replacing what is stored. _Avoid_: backfill, rebuild
+
+**Live-Week Sync**: Re-reading only the Live Week and the week before it, and
+merging them into what is stored. _Avoid_: partial sync, incremental sync

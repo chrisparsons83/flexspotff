@@ -65,6 +65,9 @@ describe('QB Streaming Entries Action', () => {
   });
 
   afterAll(async () => {
+    // The suite shares one process, so a clock left set here would be every
+    // later test file's clock too.
+    vi.useRealTimers();
     await prisma.$disconnect();
   });
 
