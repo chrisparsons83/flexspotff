@@ -15,6 +15,7 @@ const CATEGORIES: { value: Exclude<MarketCategory, 'game'>; label: string }[] =
     { value: 'passing', label: 'Passing' },
     { value: 'rushing', label: 'Rushing' },
     { value: 'receiving', label: 'Receiving' },
+    { value: 'scrimmage', label: 'Rush + Rec' },
     { value: 'defense', label: 'Defense' },
     { value: 'kicking', label: 'Kicking' },
   ];
@@ -187,10 +188,10 @@ function PropRows({
                 <Ladder lines={ladder} button={button} />
               ) : (
                 <Collapsible defaultOpen={ladderPicked}>
-                  <CollapsibleTrigger className='py-2 text-sm'>
-                    Alternate Lines ({ladder.length})
+                  <CollapsibleTrigger className='mt-2 justify-start gap-2 bg-secondary px-3 py-2 text-sm hover:bg-secondary/60 [&>svg]:ml-auto'>
+                    Alternate Lines
                   </CollapsibleTrigger>
-                  <CollapsibleContent>
+                  <CollapsibleContent className='pt-2'>
                     <Ladder lines={ladder} button={button} />
                   </CollapsibleContent>
                 </Collapsible>

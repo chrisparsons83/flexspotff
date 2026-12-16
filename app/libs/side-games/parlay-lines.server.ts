@@ -29,6 +29,8 @@ type ParlayLinesResult =
       gamesWithoutLines: number;
       /** Games whose props call failed; they are offered with game lines. */
       propFailures: number;
+      /** The first failure's reason, for the admin. */
+      propFailureReason: string | null;
       usage: OddsApiUsage;
     }
   | { ok: false; reason: ParlayLinesFailureReason };
@@ -112,6 +114,7 @@ export async function fetchParlayLinesResult(
       scope,
       gamesWithoutLines: upcoming.filter(game => !offered.has(game.id)).length,
       propFailures: odds.propFailures.length,
+      propFailureReason: odds.propFailures[0]?.message ?? null,
       usage: odds.usage,
     };
   } catch (error) {

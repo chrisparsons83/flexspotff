@@ -77,23 +77,44 @@ describe('slipProblem', () => {
     ).toBeNull();
   });
 
-  it('refuses backing both teams of one game', () => {
-    const team = (id: string, market: string, selection: string) => ({
+  it('refuses one team giving points with the other team winning outright', () => {
+    const team = (
+      id: string,
+      market: string,
+      selection: string,
+      point: number | null = null,
+    ) => ({
       ...line(id, `${id}-group`),
       gameId: 'game-1',
       market,
       selection,
+      point,
     });
+    const withOthers = (...legs: ReturnType<typeof team>[]) =>
+      slipProblem([...legs, line('c', 'g3')], before);
+    const contradiction =
+      'Those legs cannot both win: one team giving points and the other team winning outright.';
+
     expect(
-      slipProblem(
-        [
-          team('ml', 'h2h', 'Dallas Cowboys'),
-          team('spread', 'spreads', 'Tampa Bay Buccaneers'),
-          line('c', 'g3'),
-        ],
-        before,
+      withOthers(
+        team('ml', 'h2h', 'Dallas Cowboys'),
+        team('spread', 'spreads', 'Tampa Bay Buccaneers', -3.5),
       ),
-    ).toBe('A parlay can back only one team in each game.');
+    ).toBe(contradiction);
+    // A pick'em is the same as a moneyline.
+    expect(
+      withOthers(
+        team('spread', 'spreads', 'Tampa Bay Buccaneers', 0),
+        team('ml', 'h2h', 'Dallas Cowboys'),
+      ),
+    ).toBe(contradiction);
+    // Taking the points with the favourite's moneyline can both win.
+    expect(
+      withOthers(
+        team('ml', 'h2h', 'Dallas Cowboys'),
+        team('spread', 'spreads', 'Tampa Bay Buccaneers', 3.5),
+      ),
+    ).toBeNull();
     // The same team twice is a same-game parlay, not a contradiction.
     expect(
       slipProblem(

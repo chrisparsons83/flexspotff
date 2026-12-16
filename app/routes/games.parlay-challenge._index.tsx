@@ -1,7 +1,10 @@
 import type { LoaderFunctionArgs } from '@remix-run/node';
 import { typedjson, useTypedLoaderData } from 'remix-typedjson';
 import ThisWeek from '~/components/layout/games/ThisWeek';
-import ParlayStandingsTable from '~/components/layout/parlay/ParlayStandingsTable';
+import {
+  ParlayBoardTable,
+  boardHref,
+} from '~/components/layout/parlay/ParlayBoard';
 import { Section } from '~/components/ui/section';
 import { parlaysForWeek } from '~/libs/parlay/slip';
 import { PHASE_LABEL, weekLabel } from '~/libs/parlay/standings';
@@ -91,12 +94,11 @@ export default function ParlayChallengeOverview() {
         }
       />
       {year && (
-        <Section title={`${year} ${PHASE_LABEL[phase]} Leaders`} to='standings'>
-          {leaders.length > 0 ? (
-            <ParlayStandingsTable rows={leaders} />
-          ) : (
-            <p className='text-muted-foreground'>No parlays have hit yet.</p>
-          )}
+        <Section
+          title={`${year} ${PHASE_LABEL[phase]} Leaders`}
+          to={boardHref('/games/parlay-challenge/standings', year, phase)}
+        >
+          <ParlayBoardTable phase={phase} rows={leaders} />
         </Section>
       )}
     </>

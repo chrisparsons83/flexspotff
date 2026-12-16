@@ -136,10 +136,11 @@ export const lineKey = (line: {
   ].join('|');
 
 /**
- * What a fetch changes about the stored board. A stored line the fetch covered
- * but no longer offers at that price is withdrawn, and a new one is created in
- * its place; a line outside the fetch's scope, such as a game that has kicked
- * off or whose props failed, is left exactly as it was.
+ * What a fetch changes about the stored board. A stored line the fetch offers
+ * at a new price is re-priced in place, so the parlays on it move with it; one
+ * the fetch covered but no longer offers is withdrawn. A line outside the
+ * fetch's scope, such as a game that has kicked off or whose props failed, is
+ * left exactly as it was.
  */
 export function diffLines<
   T extends { id: string; priceAmerican: number } & Parameters<
@@ -154,9 +155,14 @@ export function diffLines<
   const offered = new Map(incoming.map(line => [lineKey(line), line]));
   const kept = new Set<string>();
   const withdraw: string[] = [];
+  const reprice: { id: string; priceAmerican: number }[] = [];
   for (const line of existing) {
     const key = lineKey(line);
-    if (offered.get(key)?.priceAmerican === line.priceAmerican) {
+    const fresh = covered(line) ? offered.get(key) : undefined;
+    if (fresh && fresh.priceAmerican !== line.priceAmerican) {
+      reprice.push({ id: line.id, priceAmerican: fresh.priceAmerican });
+      kept.add(key);
+    } else if (fresh) {
       kept.add(key);
     } else if (covered(line)) {
       withdraw.push(line.id);
@@ -167,6 +173,7 @@ export function diffLines<
 
   return {
     withdraw,
+    reprice,
     create: incoming.filter(line => covered(line) && !kept.has(lineKey(line))),
   };
 }

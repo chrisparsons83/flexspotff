@@ -15,6 +15,7 @@ export type MarketCategory =
   | 'passing'
   | 'rushing'
   | 'receiving'
+  | 'scrimmage'
   | 'defense'
   | 'kicking';
 
@@ -109,7 +110,7 @@ export const MARKETS = defineMarkets({
   },
   player_rush_reception_yds: {
     label: 'Rushing + Receiving Yards',
-    category: 'rushing',
+    category: 'scrimmage',
     shape: 'sides',
     stat: 'rush_rec_yds',
     autoSettled: true,
@@ -192,10 +193,11 @@ const outcome = z.object({
   point: z.number().optional(),
 });
 
+// Only what the board reads: the per-game odds leave out fields the week's
+// odds carry, such as a bookmaker's last_update, and a field nothing reads
+// must not reject a response that cost credits.
 const bookmaker = z.object({
   key: z.string(),
-  title: z.string(),
-  last_update: z.string(),
   markets: z.array(z.object({ key: z.string(), outcomes: z.array(outcome) })),
 });
 

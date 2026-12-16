@@ -1,19 +1,21 @@
 import type { LoaderFunctionArgs } from '@remix-run/node';
 import { typedjson, useTypedLoaderData } from 'remix-typedjson';
 import StandingsSection from '~/components/layout/games/StandingsSection';
-import ParlayStandingsTable from '~/components/layout/parlay/ParlayStandingsTable';
-import { EmptyState } from '~/components/ui/empty-state';
+import {
+  ParlayBoardSwitch,
+  ParlayBoardTable,
+} from '~/components/layout/parlay/ParlayBoard';
 import { PHASE_LABEL, weekLabel } from '~/libs/parlay/standings';
-import { parlayBoard } from '~/libs/parlay/standings.server';
+import { boardParam, parlayBoard } from '~/libs/parlay/standings.server';
 
 const BASE = '/games/parlay-challenge/standings';
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const year = Number(params.year);
   if (!Number.isInteger(year)) {
     throw new Response('No such season', { status: 404 });
   }
-  return typedjson(await parlayBoard(year, 'regular'));
+  return typedjson(await parlayBoard(year, boardParam(request)));
 };
 
 export default function ParlayChallengeBoard() {
@@ -28,17 +30,12 @@ export default function ParlayChallengeBoard() {
       weeks={weeks}
       weekLabel={weekLabel}
       title={`${year} ${PHASE_LABEL[phase]} Standings`}
-      description='Every parlay that hit, longest odds first. A member can hold more than one place.'
-      phases={[
-        { label: PHASE_LABEL.regular, url: `${BASE}/${year}` },
-        { label: PHASE_LABEL.playoffs, url: `${BASE}/${year}/playoffs` },
-      ]}
+      description='The regular season and the playoffs are separate boards. Every parlay that hit, longest odds first; a member can hold more than one place.'
     >
-      {rows.length === 0 ? (
-        <EmptyState title='No parlays have hit yet' />
-      ) : (
-        <ParlayStandingsTable rows={rows} />
-      )}
+      <div className='grid gap-4'>
+        <ParlayBoardSwitch base={BASE} year={year} phase={phase} />
+        <ParlayBoardTable phase={phase} rows={rows} />
+      </div>
     </StandingsSection>
   );
 }

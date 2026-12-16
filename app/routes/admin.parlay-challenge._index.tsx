@@ -19,7 +19,11 @@ import {
 } from '~/libs/side-games/parlay-lines.server';
 import { scoreParlayWeek } from '~/libs/side-games/parlay.server';
 import { syncNflGameWeek } from '~/libs/syncs.server';
-import { getKickedOffNflWeeks, getWeekNflGames } from '~/models/nflgame.server';
+import {
+  getKickedOffNflWeeks,
+  getUpcomingNflGameCounts,
+  getWeekNflGames,
+} from '~/models/nflgame.server';
 import { getParlayLineCoverage } from '~/models/parlayline.server';
 import {
   createParlayWeek,
@@ -96,10 +100,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (!parlayWeek) throw new Error(`There's no parlay week here`);
 
   switch (action) {
-    // Missing asks only for what the board lacks; refresh re-prices every
-    // game still to play, which is what costs the credits.
-    case 'fetchMissingLines':
-    case 'refreshLines': {
+    // Re-prices every game still to play, and adds what the board lacks.
+    case 'updateLines': {
       // Any admin action takes the week from the automation for good.
       const ownedWeek = parlayWeek.autoManaged
         ? await updateParlayWeek({ ...parlayWeek, autoManaged: false })
@@ -126,7 +128,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }
       const odds = await fetchParlayLinesResult(year, weekNumber, nflGames, {
         parlayWeek: ownedWeek,
-        onlyMissing: action === 'fetchMissingLines',
       });
       if (!odds.ok) {
         return typedjson({
@@ -136,7 +137,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         });
       }
 
-      const { created, withdrawn } = await writeParlayWeekLines(
+      const { created, withdrawn, repriced } = await writeParlayWeekLines(
         ownedWeek,
         odds.lines,
         odds.scope,
@@ -147,10 +148,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               odds.gamesWithoutLines === 1 ? 'game has' : 'games have'
             } no lines yet.`
           : '';
+      const props =
+        odds.propFailures > 0
+          ? ` Props could not be fetched for ${odds.propFailures} ${
+              odds.propFailures === 1 ? 'game' : 'games'
+            }: ${odds.propFailureReason}`
+          : '';
       return typedjson({
-        message: `${created} lines added, ${withdrawn} withdrawn (${creditsMessage(
+        message: `${created} lines added, ${
+          repriced ? `${repriced} re-priced, ` : ''
+        }${withdrawn} withdrawn (${creditsMessage(
           odds.usage,
-        )}).${missing}`,
+        )}).${missing}${props}`,
       });
     }
     case 'publishWeek': {
@@ -196,10 +205,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     throw new Error('No active season currently');
   }
 
-  const [parlayWeeks, newest, kickedOff] = await Promise.all([
+  const now = new Date();
+  const [parlayWeeks, newest, kickedOff, upcoming] = await Promise.all([
     getParlayWeeksByYear(currentSeason.year),
     getNewestParlayWeekForYear(currentSeason.year),
-    getKickedOffNflWeeks(currentSeason.year, new Date()),
+    getKickedOffNflWeeks(currentSeason.year, now),
+    getUpcomingNflGameCounts(currentSeason.year, now),
   ]);
   const made = new Set(parlayWeeks.map(week => week.weekNumber));
 
@@ -212,7 +223,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const after = newest?.weekNumber ?? 0;
 
   return typedjson({
-    parlayWeeks,
+    // What an update would cost: three credits for the game lines, and about
+    // twelve for each game's props.
+    parlayWeeks: parlayWeeks.map(week => ({
+      ...week,
+      updateCredits: 3 + 12 * (upcoming.get(week.weekNumber) ?? 0),
+    })),
     newWeeks,
     nextWeek: newWeeks.find(week => week > after) ?? newWeeks[0],
   });
@@ -309,21 +325,13 @@ export default function AdminParlayChallengeWeeks() {
             <td>{parlayWeek.isWeekScored ? 'Yes' : 'No'}</td>
             <td>{parlayWeek.autoManaged ? 'Yes' : 'No'}</td>
             <td>
-              <div className='flex flex-wrap gap-2'>
-                <WeekButton
-                  week={parlayWeek}
-                  action='fetchMissingLines'
-                  label='Fetch Missing Lines'
-                  variant='secondary'
-                />
-                <WeekButton
-                  week={parlayWeek}
-                  action='refreshLines'
-                  label='Refresh All Lines'
-                  variant='secondary'
-                  confirm='Re-pricing every game still to play costs a few hundred Odds API credits. Refresh anyway?'
-                />
-              </div>
+              <WeekButton
+                week={parlayWeek}
+                action='updateLines'
+                label='Update Lines'
+                variant='secondary'
+                confirm={`Updating prices every game still to play, props included: about ${parlayWeek.updateCredits} Odds API credits. Update now?`}
+              />
             </td>
             <td>
               <WeekButton

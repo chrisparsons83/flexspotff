@@ -28,25 +28,28 @@ export type SlipLine = {
   market?: string;
   /** A team's full name on a moneyline or spread. */
   selection?: string;
+  /** The spread's points, for the contradiction check. */
+  point?: number | null;
 };
 
-const backsTeam = (line: SlipLine) =>
-  line.market === 'h2h' || line.market === 'spreads';
-
 /**
- * Whether the parlay backs both teams of one game, on the moneyline or the
- * spread. No sportsbook prices that as one bet, and the same-game odds would
- * run away with it.
+ * Whether two legs back opposite teams of one game in a way that cannot both
+ * win: one team's moneyline with the other giving points, or at a pick'em.
+ * Taking the points with the other team's moneyline can: both win when the
+ * favourite wins by less than the spread. Two sides of one spread or one
+ * moneyline are one bet, which the group rule already stops.
  */
-function backsBothTeams(legs: SlipLine[]): boolean {
-  const teams = new Map<string, string>();
-  for (const leg of legs.filter(backsTeam)) {
-    const backed = teams.get(leg.gameId ?? '');
-    if (backed !== undefined && backed !== leg.selection) return true;
-    teams.set(leg.gameId ?? '', leg.selection ?? '');
+function contradicts(a: SlipLine, b: SlipLine): boolean {
+  if (!a.gameId || a.gameId !== b.gameId || a.selection === b.selection) {
+    return false;
   }
-  return false;
+  const [spread, moneyline] =
+    a.market === 'spreads' ? [a, b] : b.market === 'spreads' ? [b, a] : [];
+  return !!spread && moneyline?.market === 'h2h' && (spread.point ?? 0) <= 0;
 }
+
+const hasContradiction = (legs: SlipLine[]) =>
+  legs.some((a, i) => legs.slice(i + 1).some(b => contradicts(a, b)));
 
 /**
  * Adds the line, or takes it off if it is already there. Taking the other side
@@ -82,8 +85,8 @@ export function slipProblem(legs: SlipLine[], now: Date): string | null {
   if (legs.some(leg => leg.kickoff <= now)) {
     return 'A game on this parlay has kicked off. Take that leg off to save.';
   }
-  if (backsBothTeams(legs)) {
-    return 'A parlay can back only one team in each game.';
+  if (hasContradiction(legs)) {
+    return 'Those legs cannot both win: one team giving points and the other team winning outright.';
   }
   if (legs.length < MIN_LEGS) {
     return `Add at least ${MIN_LEGS} legs.`;

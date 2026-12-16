@@ -6,6 +6,7 @@ import {
 import type { SideGameOpener, SideGameOpenOutcome } from './types';
 import { automationLeavesWeekAlone, sideGameWeekIsDue } from './weeks';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
+import { FIRST_AUTOMATED_PARLAY_SEASON } from '~/libs/parlay/launch';
 import { getWeekNflGames } from '~/models/nflgame.server';
 import type { ParlayWeek } from '~/models/parlayweek.server';
 import {
@@ -18,7 +19,8 @@ import {
 } from '~/models/parlayweek.server';
 
 /**
- * The Parlay Challenge half of the opening phase.
+ * The Parlay Challenge half of the opening phase, from
+ * FIRST_AUTOMATED_PARLAY_SEASON on.
  *
  * It opens at 8am Eastern on the Tuesday before the week's first kickoff, like
  * the Spread Pool, once DraftKings has game lines on every game still to play.
@@ -35,6 +37,8 @@ import {
 export const parlayChallengeOpener: SideGameOpener = {
   game: 'Parlay Challenge',
   async openWeek(year, week, firstGameStart, now) {
+    // Before launch: no odds call, no week row, no alert.
+    if (year < FIRST_AUTOMATED_PARLAY_SEASON) return { status: 'skipped' };
     if (!sideGameWeekIsDue(week, firstGameStart, now)) {
       return { status: 'skipped' };
     }

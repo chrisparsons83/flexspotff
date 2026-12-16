@@ -1,6 +1,11 @@
 import fixture from './__fixtures__/draftkings-week6.json';
 import { WEEK6_EVENTS, week6Abbreviation } from './__fixtures__/week6';
-import { matchEventToGame, offeredLines, playerNameKey } from './markets';
+import {
+  matchEventToGame,
+  oddsApiEventOdds,
+  offeredLines,
+  playerNameKey,
+} from './markets';
 import { describe, expect, it } from 'vitest';
 
 const abbreviation = week6Abbreviation;
@@ -136,5 +141,79 @@ describe('player names', () => {
     expect(playerNameKey('A.J. Barner')).toBe(playerNameKey('AJ Barner'));
     expect(playerNameKey('Ted Hurst III')).toBe('ted hurst');
     expect(playerNameKey("D'Andre Swift")).toBe('dandre swift');
+  });
+});
+
+describe('oddsApiEventOdds', () => {
+  it('reads a game’s props, which carry no bookmaker last_update', () => {
+    const props = {
+      id: 'event-1',
+      commence_time: '2026-12-18T01:15:00Z',
+      home_team: 'Los Angeles Chargers',
+      away_team: 'San Francisco 49ers',
+      bookmakers: [
+        {
+          key: 'draftkings',
+          markets: [
+            {
+              key: 'player_anytime_td',
+              last_update: '2026-12-16T02:00:00Z',
+              outcomes: [
+                { name: 'Yes', description: 'George Kittle', price: 115 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(oddsApiEventOdds.parse(props).bookmakers[0].markets[0].key).toBe(
+      'player_anytime_td',
+    );
+  });
+});
+
+describe('which props are one bet', () => {
+  const lines = offeredLines(
+    {
+      id: 'event-1',
+      commence_time: '2026-12-18T01:15:00Z',
+      home_team: 'Philadelphia Eagles',
+      away_team: 'Dallas Cowboys',
+      bookmakers: [
+        {
+          key: 'draftkings',
+          markets: [
+            ['player_receptions', 'Over', 5.5],
+            ['player_reception_yds', 'Over', 64.5],
+            ['player_reception_yds_alternate', 'Over', 79.5],
+          ].map(([key, name, point]) => ({
+            key: key as string,
+            outcomes: [
+              {
+                name: name as string,
+                description: 'CeeDee Lamb',
+                price: -110,
+                point: point as number,
+              },
+            ],
+          })),
+        },
+      ],
+    },
+    () => 'DAL',
+  );
+  const groupOf = (market: string) =>
+    lines.find(line => line.market === market)!.group;
+
+  it('lets a receiver’s receptions go with his yards', () => {
+    expect(groupOf('player_receptions')).not.toBe(
+      groupOf('player_reception_yds'),
+    );
+  });
+
+  it('keeps his yards and alternate yards to one leg', () => {
+    expect(groupOf('player_reception_yds_alternate')).toBe(
+      groupOf('player_reception_yds'),
+    );
   });
 });

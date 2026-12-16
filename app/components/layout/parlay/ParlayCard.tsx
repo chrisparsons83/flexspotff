@@ -12,7 +12,10 @@ import {
 } from '~/libs/parlay/odds';
 import { cn } from '~/utils';
 
-const RESULT: Record<ParlayResult, { label: string; className: string }> = {
+export const RESULT: Record<
+  ParlayResult,
+  { label: string; className: string }
+> = {
   WON: { label: 'Hit', className: 'text-positive' },
   LOST: { label: 'Missed', className: 'text-negative' },
   PENDING: { label: 'Live', className: 'text-muted-foreground' },
@@ -58,6 +61,7 @@ export default function ParlayCard({ title, legs }: Props) {
       className={cn(
         'border border-border bg-card',
         graded.result === 'WON' && 'border-positive bg-positive/15',
+        graded.result === 'LOST' && 'border-negative/60 bg-negative/10',
       )}
     >
       <header className='flex items-end justify-between gap-4 px-4 pb-3 pt-4'>
@@ -76,39 +80,7 @@ export default function ParlayCard({ title, legs }: Props) {
           {odds}
         </div>
       </header>
-      <ol className='m-0 list-none divide-y divide-border border-t border-border p-0 px-4'>
-        {legs.map(leg => {
-          const legResult =
-            leg.result && leg.result !== 'PENDING'
-              ? LEG_RESULT[leg.result]
-              : null;
-          return (
-            <li key={leg.id} className='flex items-center gap-3 py-2'>
-              <div className='min-w-0 flex-1'>
-                <div className='font-semibold'>{leg.label}</div>
-                <div className='truncate text-sm text-muted-foreground'>
-                  {leg.groupLabel}, {leg.gameLabel}
-                </div>
-              </div>
-              <span className='tabular-nums text-muted-foreground'>
-                {formatAmerican(leg.priceAmerican)}
-              </span>
-              <span
-                className={cn(
-                  'min-w-16 shrink-0 text-right text-sm font-semibold',
-                  legResult?.className ?? 'text-muted-foreground',
-                )}
-              >
-                {legResult ? (
-                  legResult.label
-                ) : (
-                  <LocalDateTime value={leg.kickoff} options={KICKOFF_FORMAT} />
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      <ParlayLegList legs={legs} className='border-t border-border px-4' />
       {dropped > 0 && graded.result !== 'VOID' && (
         <p className='border-t border-border px-4 py-2 text-sm text-muted-foreground'>
           {dropped === 1 ? 'A leg' : `${dropped} legs`} dropped out, so the odds
@@ -116,5 +88,50 @@ export default function ParlayCard({ title, legs }: Props) {
         </p>
       )}
     </article>
+  );
+}
+
+/** A parlay's legs, each with its price and how it went. */
+export function ParlayLegList({
+  legs,
+  className,
+}: {
+  legs: ParlayLegView[];
+  className?: string;
+}) {
+  return (
+    <ol className={cn('m-0 list-none divide-y divide-border p-0', className)}>
+      {legs.map(leg => {
+        const legResult =
+          leg.result && leg.result !== 'PENDING'
+            ? LEG_RESULT[leg.result]
+            : null;
+        return (
+          <li key={leg.id} className='flex items-center gap-3 py-2'>
+            <div className='min-w-0 flex-1'>
+              <div className='font-semibold'>{leg.label}</div>
+              <div className='truncate text-sm text-muted-foreground'>
+                {leg.groupLabel}, {leg.gameLabel}
+              </div>
+            </div>
+            <span className='tabular-nums text-muted-foreground'>
+              {formatAmerican(leg.priceAmerican)}
+            </span>
+            <span
+              className={cn(
+                'min-w-16 shrink-0 text-right text-sm font-semibold',
+                legResult?.className ?? 'text-muted-foreground',
+              )}
+            >
+              {legResult ? (
+                legResult.label
+              ) : (
+                <LocalDateTime value={leg.kickoff} options={KICKOFF_FORMAT} />
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

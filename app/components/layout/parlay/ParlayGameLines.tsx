@@ -7,6 +7,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '~/components/ui/collapsible';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import type { MarketKey } from '~/libs/parlay/markets';
 
 export const KICKOFF_FORMAT: Intl.DateTimeFormatOptions = {
@@ -24,14 +25,20 @@ type Props = {
   selectedIds: ReadonlySet<string>;
   onToggle: (line: ParlayLineView) => void;
   now: Date;
-  /** Opens the props, for a page that shows one game. */
+  /** Starts on the props tab, for a page that shows one game. */
   defaultPropsOpen?: boolean;
+  /**
+   * Whether the game is shown in full or folded to its heading. Without it
+   * the game starts open and folds on its own.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 /**
- * One game on the entry page: its spread, moneyline and total, and its player
- * props folded under them, since a game can carry hundreds. Everything on it
- * locks at kickoff.
+ * One game on the entry page: its spread, moneyline and total on one tab and
+ * its player props on another, since a game can carry hundreds. The heading
+ * folds the whole game away. Everything on it locks at kickoff.
  */
 export default function ParlayGameLines({
   game,
@@ -39,6 +46,8 @@ export default function ParlayGameLines({
   onToggle,
   now,
   defaultPropsOpen = false,
+  open,
+  onOpenChange,
 }: Props) {
   const kickedOff = game.kickoff <= now;
   const heading = `${game.awayTeam} at ${game.homeTeam}`;
@@ -49,61 +58,90 @@ export default function ParlayGameLines({
     game.lines.filter(line => line.market === market),
   ).filter(lines => lines.length > 0);
 
+  const gameLines = (
+    <div className='grid gap-2'>
+      {rows.length === 0 && (
+        <p className='text-sm text-muted-foreground'>
+          DraftKings has no game lines for this game yet.
+        </p>
+      )}
+      {rows.map(lines => (
+        <div
+          key={lines[0].market}
+          role='group'
+          aria-label={lines[0].groupLabel}
+          className='grid grid-cols-[5.5rem_1fr_1fr] items-center gap-2'
+        >
+          <span className='text-sm text-muted-foreground'>
+            {lines[0].groupLabel}
+          </span>
+          {lines.map(line => (
+            <LineButton
+              key={line.id}
+              line={line}
+              selected={selectedIds.has(line.id)}
+              disabled={kickedOff}
+              onToggle={onToggle}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+
   return (
-    <section aria-label={heading} className='border border-border bg-card'>
-      <div className='flex items-baseline justify-between gap-4 px-4 pb-2 pt-3'>
-        <h3 className='font-semibold'>{heading}</h3>
-        <span className='text-sm text-muted-foreground'>
-          {kickedOff ? (
-            'Kicked off'
-          ) : (
-            <LocalDateTime value={game.kickoff} options={KICKOFF_FORMAT} />
-          )}
-        </span>
-      </div>
-      <div className='grid gap-2 px-4 pb-4'>
-        {rows.length === 0 && (
-          <p className='text-sm text-muted-foreground'>
-            DraftKings has no game lines for this game yet.
-          </p>
-        )}
-        {rows.map(lines => (
-          <div
-            key={lines[0].market}
-            role='group'
-            aria-label={lines[0].groupLabel}
-            className='grid grid-cols-[5.5rem_1fr_1fr] items-center gap-2'
-          >
-            <span className='text-sm text-muted-foreground'>
-              {lines[0].groupLabel}
+    <Collapsible asChild open={open} defaultOpen onOpenChange={onOpenChange}>
+      <section aria-label={heading} className='border border-border bg-card'>
+        <h3>
+          <CollapsibleTrigger className='px-4 pb-2 pt-3'>
+            <span className='flex flex-1 flex-wrap items-baseline justify-between gap-x-4'>
+              <span>{heading}</span>
+              <span className='text-sm font-normal text-muted-foreground'>
+                {kickedOff ? (
+                  'Kicked off'
+                ) : (
+                  <LocalDateTime
+                    value={game.kickoff}
+                    options={KICKOFF_FORMAT}
+                  />
+                )}
+              </span>
             </span>
-            {lines.map(line => (
-              <LineButton
-                key={line.id}
-                line={line}
-                selected={selectedIds.has(line.id)}
-                disabled={kickedOff}
-                onToggle={onToggle}
-              />
-            ))}
-          </div>
-        ))}
-        {props.length > 0 && (
-          <Collapsible defaultOpen={defaultPropsOpen || propPicked}>
-            <CollapsibleTrigger className='text-sm'>
-              Player Props ({props.length})
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <ParlayPropBoard
-                lines={props}
-                selectedIds={selectedIds}
-                onToggle={onToggle}
-                disabled={kickedOff}
-              />
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-      </div>
-    </section>
+          </CollapsibleTrigger>
+        </h3>
+        <CollapsibleContent className='px-4 pb-4'>
+          {props.length > 0 ? (
+            <Tabs
+              defaultValue={defaultPropsOpen || propPicked ? 'props' : 'lines'}
+            >
+              <TabsList>
+                <TabsTrigger value='lines' className='text-sm'>
+                  Game Lines
+                </TabsTrigger>
+                <TabsTrigger
+                  value='props'
+                  className='flex items-center gap-2 text-sm'
+                >
+                  Player Props
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value='lines' className='mt-3'>
+                {gameLines}
+              </TabsContent>
+              <TabsContent value='props' className='mt-3'>
+                <ParlayPropBoard
+                  lines={props}
+                  selectedIds={selectedIds}
+                  onToggle={onToggle}
+                  disabled={kickedOff}
+                />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            gameLines
+          )}
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }

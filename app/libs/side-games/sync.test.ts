@@ -31,6 +31,10 @@ import * as seasonModel from '~/models/season.server';
 vi.mock('~/libs/admin-alerts.server', () => ({
   postAdminAlert: vi.fn(),
 }));
+// The opening tests run in 2026; the real gate starts the automation in 2027.
+vi.mock('~/libs/parlay/launch', () => ({
+  FIRST_AUTOMATED_PARLAY_SEASON: 2026,
+}));
 vi.mock('~/libs/dfs-survivor/player-week-scores.server');
 vi.mock('~/libs/sleeper/api.server');
 vi.mock('~/libs/syncs.server');

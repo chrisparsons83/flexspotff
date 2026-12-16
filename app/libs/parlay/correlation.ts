@@ -109,7 +109,7 @@ type PairTable = Partial<Record<Kind, Partial<Record<Kind, number>>>>;
 const SAME_PLAYER: PairTable = {
   pass: { pass: 0.6, int: 0.2, td: 0.3, rush: 0.05 },
   rush: { rush: 0.85, rushrec: 0.8, rec: 0.1, td: 0.4 },
-  rec: { rec: 0.75, rushrec: 0.6, td: 0.4 },
+  rec: { rec: 0.6, rushrec: 0.6, td: 0.4 },
   rushrec: { rushrec: 0.85, td: 0.45 },
   td: { td: 0.5 },
   sack: { sack: 0.8 },
@@ -179,8 +179,9 @@ function quantityCorrelation(
   const tb = teamOf(b);
 
   if (ka === 'team' || kb === 'team') {
-    // A moneyline and a spread on one team; backing both teams is refused
-    // before pricing, but it is answered for completeness.
+    // A moneyline and a spread on one team pull together. On opposite teams,
+    // an underdog's points with the favourite's moneyline, they pull apart:
+    // both win only on a narrow win for the favourite.
     if (ka === 'team' && kb === 'team') return ta === tb ? 0.9 : -0.9;
     const [team, player, kind] = ka === 'team' ? [ta, tb, kb] : [tb, ta, ka];
     if (!player) return 0;

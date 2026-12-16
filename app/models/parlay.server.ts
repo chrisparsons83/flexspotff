@@ -1,5 +1,6 @@
 import type { Parlay, ParlayResult, ParlayWeek, User } from '@prisma/client';
 import { prisma } from '~/db.server';
+import { correlatedDecimalOdds } from '~/libs/parlay/correlation';
 
 export type { Parlay } from '@prisma/client';
 
@@ -96,6 +97,38 @@ export async function updateParlayGrades(
       }),
     ),
   );
+}
+
+/**
+ * Re-prices the unscored parlays with a leg on the lines given, after those
+ * lines moved. A parlay's odds follow its legs until it is scored.
+ */
+export async function repriceParlaysOnLines(lineIds: string[]) {
+  if (lineIds.length === 0) return 0;
+  const parlays = await prisma.parlay.findMany({
+    where: { result: 'PENDING', legs: { some: { lineId: { in: lineIds } } } },
+    include: { legs: { include: { line: true } } },
+  });
+  await prisma.$transaction(
+    parlays.map(parlay =>
+      prisma.parlay.update({
+        where: { id: parlay.id },
+        data: {
+          decimalOdds: correlatedDecimalOdds(
+            parlay.legs.map(({ line }) => ({
+              priceAmerican: line.priceAmerican,
+              gameId: line.nflGameId,
+              market: line.market,
+              selection: line.selection,
+              playerName: line.playerName,
+              playerTeam: line.playerTeam,
+            })),
+          ),
+        },
+      }),
+    ),
+  );
+  return parlays.length;
 }
 
 /** Every parlay of the season that hit, for the leaderboards. */

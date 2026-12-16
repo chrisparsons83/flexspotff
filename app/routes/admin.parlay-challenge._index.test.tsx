@@ -106,6 +106,8 @@ describe('admin.parlay-challenge action', () => {
       parlayWeek: mockWeek,
       created: 300,
       withdrawn: 2,
+      repriced: 0,
+      repricedParlays: 0,
     });
     vi.mocked(nflGameModel.getWeekNflGames).mockResolvedValue(
       WEEK6_NFL_GAMES as never,
@@ -180,11 +182,9 @@ describe('admin.parlay-challenge action', () => {
     vi.setSystemTime(new Date('2026-12-15T23:00:00Z'));
     const api = stubOddsApi();
 
-    for (const button of ['refreshLines', 'fetchMissingLines']) {
-      expect(await messageOf(await postForm(weekForm(button)))).toBe(
-        'Lines could not be fetched: Every game this week has kicked off, so there is nothing left to bet on.',
-      );
-    }
+    expect(await messageOf(await postForm(weekForm('updateLines')))).toBe(
+      'Lines could not be fetched: Every game this week has kicked off, so there is nothing left to bet on.',
+    );
     expect(api.fetchMock).not.toHaveBeenCalled();
     expect(parlayWeekModel.writeParlayWeekLines).not.toHaveBeenCalled();
   });
@@ -199,7 +199,7 @@ describe('admin.parlay-challenge action', () => {
     });
 
     const response = await postForm({
-      _action: 'fetchMissingLines',
+      _action: 'updateLines',
       year: '2026',
       weekNumber: '19',
     });
@@ -236,29 +236,21 @@ describe('admin.parlay-challenge action', () => {
     });
   });
 
-  it('fetches only what the board is missing, and reports the credits', async () => {
-    const api = stubOddsApi();
-    vi.mocked(parlayLineModel.getParlayLineCoverage).mockResolvedValue(
-      WEEK6_NFL_GAMES.map(game => ({
-        nflGameId: game.id,
-        market: 'player_anytime_td',
-      })),
-    );
+  it('says why props could not be fetched, and takes the week from the automation', async () => {
+    stubOddsApi({ failProps: WEEK6_EVENT_IDS });
 
-    const response = await postForm(weekForm('fetchMissingLines'));
+    const response = await postForm(weekForm('updateLines'));
 
-    expect(api.propCalls()).toEqual([]);
     expect(await messageOf(response)).toBe(
-      `300 lines added, 2 withdrawn (${CREDITS.gameOdds} Odds API credits spent, 480 left).`,
+      `300 lines added, 2 withdrawn (${CREDITS.gameOdds} Odds API credits spent, 480 left). Props could not be fetched for ${WEEK6_EVENT_IDS.length} games: The Odds API returned 422: nope`,
     );
-    // Pressing it takes the week from the automation, like any admin action.
     expect(parlayWeekModel.updateParlayWeek).toHaveBeenCalledWith({
       ...mockWeek,
       autoManaged: false,
     });
   });
 
-  it('re-prices every game still to play on a full refresh', async () => {
+  it('re-prices every game still to play, props included', async () => {
     const api = stubOddsApi();
     vi.mocked(parlayLineModel.getParlayLineCoverage).mockResolvedValue(
       WEEK6_NFL_GAMES.map(game => ({
@@ -267,7 +259,7 @@ describe('admin.parlay-challenge action', () => {
       })),
     );
 
-    const response = await postForm(weekForm('refreshLines'));
+    const response = await postForm(weekForm('updateLines'));
 
     expect(api.propCalls()).toHaveLength(WEEK6_EVENT_IDS.length);
     expect(await messageOf(response)).toContain(
@@ -277,12 +269,12 @@ describe('admin.parlay-challenge action', () => {
     );
   });
 
-  it('skips games that have kicked off, so a refresh spends nothing on them', async () => {
+  it('skips games that have kicked off, so an update spends nothing on them', async () => {
     // Thursday night's game is under way.
     vi.setSystemTime(new Date('2026-10-09T01:00:00Z'));
     const api = stubOddsApi();
 
-    await postForm(weekForm('refreshLines'));
+    await postForm(weekForm('updateLines'));
 
     const [, lines, scope] = vi.mocked(parlayWeekModel.writeParlayWeekLines)
       .mock.calls[0];
@@ -297,7 +289,7 @@ describe('admin.parlay-challenge action', () => {
     const api = stubOddsApi();
     delete process.env.SPREADS_API_KEY;
 
-    const response = await postForm(weekForm('refreshLines'));
+    const response = await postForm(weekForm('updateLines'));
 
     expect(await messageOf(response)).toBe(
       'Lines could not be fetched: SPREADS_API_KEY is missing.',
@@ -327,6 +319,9 @@ describe('admin.parlay-challenge week picker', () => {
   const picker = async (weeks: number[], kickedOff: number[] = []) => {
     vi.mocked(nflGameModel.getKickedOffNflWeeks).mockResolvedValue(
       new Set(kickedOff),
+    );
+    vi.mocked(nflGameModel.getUpcomingNflGameCounts).mockResolvedValue(
+      new Map(),
     );
     vi.mocked(parlayWeekModel.getParlayWeeksByYear).mockResolvedValue(
       weeks.map(weekRow),

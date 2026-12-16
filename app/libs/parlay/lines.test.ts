@@ -87,16 +87,25 @@ describe('diffLines', () => {
   it('keeps a line still offered at the same price', () => {
     expect(diffLines([stored()], [line()], fullScope)).toEqual({
       withdraw: [],
+      reprice: [],
       create: [],
     });
   });
 
-  it('withdraws a moved price and adds the new one beside it', () => {
+  it('re-prices a moved line in place, so parlays on it move too', () => {
     const moved = line({ priceAmerican: -115 });
     expect(diffLines([stored()], [moved], fullScope)).toEqual({
-      withdraw: ['stored'],
-      create: [moved],
+      withdraw: [],
+      reprice: [{ id: 'stored', priceAmerican: -115 }],
+      create: [],
     });
+  });
+
+  it('leaves a moved price alone on a game the fetch did not cover', () => {
+    const moved = line({ priceAmerican: -115 });
+    expect(
+      diffLines([stored()], [moved], { gameLines: [], props: [] }),
+    ).toEqual({ withdraw: [], reprice: [], create: [] });
   });
 
   it('withdraws a line the fetch covered but no longer offers', () => {
@@ -111,7 +120,7 @@ describe('diffLines', () => {
     );
     expect(
       diffLines([prop], [], { gameLines: [dallas.id], props: [] }),
-    ).toEqual({ withdraw: [], create: [] });
+    ).toEqual({ withdraw: [], reprice: [], create: [] });
   });
 
   it('adds lines on a game it had none for', () => {

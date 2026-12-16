@@ -12,6 +12,7 @@ import ParlaySlip from '~/components/layout/parlay/ParlaySlip';
 import type { ParlayLegView } from '~/components/layout/parlay/types';
 import { gamesView, legView } from '~/components/layout/parlay/views';
 import Alert from '~/components/ui/Alert';
+import { Button } from '~/components/ui/button';
 import { EmptyState } from '~/components/ui/empty-state';
 import { Section } from '~/components/ui/section';
 import { correlatedDecimalOdds } from '~/libs/parlay/correlation';
@@ -104,6 +105,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     gameId: line.nflGameId,
     market: line.market,
     selection: line.selection,
+    point: line.point,
     playerName: line.playerName,
     playerTeam: line.playerTeam,
   }));
@@ -182,6 +184,18 @@ export default function ParlayChallengeEntry() {
   const navigation = useNavigation();
   const [drafts, setDrafts] = useState(slots);
   const [active, setActive] = useState(0);
+  // Games already under way start folded: nothing on them can be picked.
+  const [folded, setFolded] = useState(
+    () =>
+      new Set(games.filter(game => game.kickoff <= now).map(game => game.id)),
+  );
+  const setGameOpen = (gameId: string, open: boolean) =>
+    setFolded(current => {
+      const next = new Set(current);
+      if (open) next.delete(gameId);
+      else next.add(gameId);
+      return next;
+    });
 
   const name = weekNumber ? weekLabel(weekNumber) : 'This Week';
 
@@ -235,10 +249,34 @@ export default function ParlayChallengeEntry() {
       <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'>
         <div className='grid max-w-3xl gap-4'>
           {games.length === 0 && <EmptyState title='No lines on offer' />}
+          {games.length > 1 && (
+            <div className='flex justify-end gap-2'>
+              <Button
+                type='button'
+                variant='secondary'
+                size='sm'
+                disabled={folded.size === 0}
+                onClick={() => setFolded(new Set())}
+              >
+                Expand All
+              </Button>
+              <Button
+                type='button'
+                variant='secondary'
+                size='sm'
+                disabled={folded.size === games.length}
+                onClick={() => setFolded(new Set(games.map(game => game.id)))}
+              >
+                Collapse All
+              </Button>
+            </div>
+          )}
           {games.map(game => (
             <ParlayGameLines
               key={game.id}
               game={game}
+              open={!folded.has(game.id)}
+              onOpenChange={open => setGameOpen(game.id, open)}
               selectedIds={new Set(legs.map(leg => leg.id))}
               onToggle={line =>
                 !savedLocked &&

@@ -5,6 +5,7 @@ import {
   type ParlayLineInput,
   diffLines,
 } from '~/libs/parlay/lines';
+import { repriceParlaysOnLines } from '~/models/parlay.server';
 
 export type { ParlayWeek } from '@prisma/client';
 
@@ -117,10 +118,9 @@ export async function createAndOpenParlayWeek(
 }
 
 /**
- * Brings a week's board up to date with a fetch, in one transaction. A line is
- * never repriced: a moved line is withdrawn and its new price added beside it,
- * so a saved parlay keeps the price it was built at. Lines outside the fetch's
- * scope are left alone. `open` opens the week in the same transaction and
+ * Brings a week's board up to date with a fetch, in one transaction. A moved
+ * line takes its new price in place, and the unscored parlays on it are
+ * re-priced to match. Lines outside the fetch's scope are left alone. `open` opens the week in the same transaction and
  * clears any first-failure marker so a later failure can alert again.
  */
 export async function writeParlayWeekLines(
@@ -132,13 +132,16 @@ export async function writeParlayWeekLines(
   const existing = await prisma.parlayLine.findMany({
     where: { parlayWeekId: parlayWeek.id, isWithdrawn: false },
   });
-  const { withdraw, create } = diffLines(existing, lines, scope);
+  const { withdraw, reprice, create } = diffLines(existing, lines, scope);
 
   const results = await prisma.$transaction([
     prisma.parlayLine.updateMany({
       where: { id: { in: withdraw } },
       data: { isWithdrawn: true },
     }),
+    ...reprice.map(({ id, priceAmerican }) =>
+      prisma.parlayLine.update({ where: { id }, data: { priceAmerican } }),
+    ),
     prisma.parlayLine.createMany({
       data: create.map(line => ({ ...line, parlayWeekId: parlayWeek.id })),
     }),
@@ -151,9 +154,13 @@ export async function writeParlayWeekLines(
     }),
   ]);
 
+  const repriced = await repriceParlaysOnLines(reprice.map(line => line.id));
+
   return {
-    parlayWeek: results[2],
+    parlayWeek: results[results.length - 1] as ParlayWeek,
     withdrawn: withdraw.length,
+    repriced: reprice.length,
+    repricedParlays: repriced,
     created: create.length,
   };
 }

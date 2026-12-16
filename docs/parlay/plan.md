@@ -148,9 +148,9 @@ its `post` weeks 1 to 4; `app/utils/nfl-weeks.ts` translates at the API boundary
 
 Running a playoff week, by hand on the admin page:
 
-1. **Create Week** with the round picked (Wild Card is the default for a season
-   with no weeks yet).
-2. **Fetch Missing Lines** syncs the round's games from Sleeper first. Until the
+1. **Create Week** with the round picked (the first week still to play is the
+   default).
+2. **Update Lines** syncs the round's games from Sleeper first. Until the
    bracket is set it says Sleeper has no games and spends no credits.
 3. **Open Week**, then **Score Week** after the last game. Props settle from
    Sleeper's postseason stats.
@@ -263,11 +263,12 @@ As built, credits are spent in three places only:
   asks only for the props the week does not have yet, so it costs 12 credits for
   each game still without props, plus 3 when the stored game lines are stale or
   missing a game.
-- **The admin buttons.** _Fetch Missing Lines_ costs the same as a retry.
-  _Refresh All Lines_ re-prices every game still to play, game lines included,
-  and asks to confirm first. Both report what they spent and what is left.
-  Neither calls the API for a week whose games have all kicked off; they say so
-  instead, and such a week cannot be created.
+- **The admin button.** _Update Lines_ re-prices every game still to play, game
+  lines and props, and adds what the board lacks. It confirms first with the
+  week's estimate (3 credits plus about 12 a game) and reports what it spent,
+  what is left, and why any game's props failed. A moved price updates its line
+  in place, re-pricing the unscored parlays on it. It does not call the API for
+  a week whose games have all kicked off, and such a week cannot be created.
 
 An open week is never refreshed on its own. The daily refresh first proposed
 here was left out to save credits; add it only if moved lines turn out to

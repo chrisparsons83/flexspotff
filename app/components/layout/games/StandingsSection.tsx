@@ -13,7 +13,6 @@ export default function StandingsSection({
   week,
   years,
   weeks,
-  phases,
   title,
   weekLabel = week => `Week ${week}`,
   description,
@@ -27,11 +26,6 @@ export default function StandingsSection({
   years: number[];
   /** The season's weeks with standings, newest first. */
   weeks: number[];
-  /**
-   * Separate boards within a season, such as the regular season and the
-   * playoffs, offered beside the week and season pickers.
-   */
-  phases?: { label: string; url: string }[];
   /** In place of "Week 6" or "2026 Standings". */
   title?: string;
   /** How a week is named, e.g. a playoff round. */
@@ -54,9 +48,6 @@ export default function StandingsSection({
                 url: `${base}/${year}/${option}`,
               }))}
             />
-          )}
-          {phases && phases.length > 1 && (
-            <GoBox buttonText='Regular Season or Playoffs' options={phases} />
           )}
           {years.length > 1 && (
             <GoBox

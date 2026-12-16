@@ -10,10 +10,10 @@ export default function ParlayChallengeRules() {
       <div className='prose'>
         <h3>Building parlays</h3>
         <p>
-          Each week, build up to {PARLAYS_PER_WEEK} parlays from the using the
-          following: spreads, moneylines, totals and player props. A parlay can
-          have between {MIN_LEGS} to {MAX_LEGS} legs. Super Bowl week has one
-          game, so it allows one parlay.
+          Each week, build up to {PARLAYS_PER_WEEK} parlays using the following:
+          spreads, moneylines, totals and player props. A parlay can have
+          between {MIN_LEGS} to {MAX_LEGS} legs. Super Bowl week has one game,
+          so it allows one parlay.
         </p>
         <p>
           Legs from the same game are priced as a same-game parlay, the way a
@@ -44,7 +44,9 @@ export default function ParlayChallengeRules() {
           The leaderboard ranks hits, not members: every parlay that hits is a
           row, ranked by its odds, so one long hit beats any number of short
           ones, and the same member can hold several places. The regular season
-          and the playoffs have separate leaderboards.
+          and the playoffs have separate leaderboards: the standings open on the
+          regular season's until its last game kicks off, then on the playoffs',
+          and a switch above the table shows the other.
         </p>
         <p>
           There is no penalty for missing a week, and a missed week's parlays do

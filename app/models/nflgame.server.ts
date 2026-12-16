@@ -116,6 +116,19 @@ export async function getKickedOffNflWeeks(year: NFLGame['year'], now: Date) {
   );
 }
 
+/** How many of each week's games are still to kick off, by week. */
+export async function getUpcomingNflGameCounts(
+  year: NFLGame['year'],
+  now: Date,
+) {
+  const weeks = await prisma.nFLGame.groupBy({
+    by: ['week'],
+    where: { year, gameStartTime: { gt: now } },
+    _count: { id: true },
+  });
+  return new Map(weeks.map(week => [week.week, week._count.id]));
+}
+
 export async function upsertNflGame(game: GameCreate) {
   return prisma.nFLGame.upsert({
     where: {

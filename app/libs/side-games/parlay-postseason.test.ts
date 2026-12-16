@@ -192,7 +192,7 @@ async function openRound(round: RecordedRound) {
     }),
   ).toBe(`${round.name} has been created`);
   const fetched = await admin({
-    _action: 'fetchMissingLines',
+    _action: 'updateLines',
     ...weekFields(round),
   });
   expect(fetched).toMatch(/^\d+ lines added, 0 withdrawn/);
@@ -470,7 +470,9 @@ describe('the 2025 postseason, replayed', () => {
           spread('LAR@CAR', 'CAR'),
           ml('GB@CHI', 'CHI'),
         ]),
-      ).toBe('A parlay can back only one team in each game.');
+      ).toBe(
+        'Those legs cannot both win: one team giving points and the other team winning outright.',
+      );
 
       // Sunday afternoon: Saturday's games and Sunday's early game are under way.
       setNow('2026-01-11T19:00:00Z');
@@ -499,7 +501,12 @@ describe('the 2025 postseason, replayed', () => {
       ).json();
       expect(page.hidden).toBe(2);
       expect(
-        page.parlays.map((parlay: { title: string }) => parlay.title).sort(),
+        page.parlays
+          .map(
+            (parlay: { member: string; slot: number }) =>
+              `${parlay.member}, Parlay ${parlay.slot}`,
+          )
+          .sort(),
       ).toEqual([
         'Chalk, Parlay 1',
         'Chalk, Parlay 2',
