@@ -76,6 +76,17 @@ export function legView(line: StoredLine): ParlayLegView | null {
   return view && { ...view, gameLabel: gameLabel(line.nflGame) };
 }
 
+/**
+ * A leg in a sentence. Two games can share a total, so a leg that is not on a
+ * player names its game.
+ */
+export function legName(line: StoredLine): string {
+  const view = legView(line);
+  if (!view) return line.label;
+  const { title } = legText(view);
+  return view.playerName ? title : `${title} (${view.gameLabel})`;
+}
+
 /** The board, one entry per game in kickoff order. */
 export function gamesView(lines: StoredLine[]): ParlayGameView[] {
   const games = new Map<string, ParlayGameView>();

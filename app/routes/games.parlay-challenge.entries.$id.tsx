@@ -10,7 +10,7 @@ import ParlayCard from '~/components/layout/parlay/ParlayCard';
 import ParlayGameLines from '~/components/layout/parlay/ParlayGameLines';
 import ParlaySlip from '~/components/layout/parlay/ParlaySlip';
 import type { ParlayLegView } from '~/components/layout/parlay/types';
-import { gamesView, legView } from '~/components/layout/parlay/views';
+import { gamesView, legName, legView } from '~/components/layout/parlay/views';
 import Alert from '~/components/ui/Alert';
 import { Button } from '~/components/ui/button';
 import { EmptyState } from '~/components/ui/empty-state';
@@ -22,6 +22,7 @@ import {
   parlaysForWeek,
   isLocked,
   locksAt,
+  sameParlay,
   saveProblem,
   toggleLine,
 } from '~/libs/parlay/slip';
@@ -74,9 +75,8 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
   }
 
   const now = getCurrentTime();
-  const saved = (await getParlaysByUserAndWeek(user.id, parlayWeek.id)).find(
-    parlay => parlay.slot === slot,
-  );
+  const parlays = await getParlaysByUserAndWeek(user.id, parlayWeek.id);
+  const saved = parlays.find(parlay => parlay.slot === slot);
   // The games' kickoffs as they stand now, not the lock time stored at save:
   // a game moved later or earlier moves the lock with it.
   if (saved?.legs.some(leg => leg.line.nflGame.gameStartTime <= now)) {
@@ -104,6 +104,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 
   const legs = lines.map(line => ({
     id: line.id,
+    name: legName(line),
     group: line.group,
     priceAmerican: line.priceAmerican,
     kickoff: line.nflGame.gameStartTime,
@@ -117,6 +118,17 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
   }));
   const problem = saveProblem(legs, now);
   if (problem) return error(problem);
+
+  // One winning parlay saved twice would take two places on the leaderboard.
+  const same = sameParlay(
+    lines,
+    parlays.filter(parlay => parlay.slot !== slot),
+  );
+  if (same) {
+    return error(
+      `This is the same as Parlay ${same.slot}. Change at least one leg to save.`,
+    );
+  }
 
   await saveParlay({
     userId: user.id,

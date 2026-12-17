@@ -40,19 +40,28 @@ type HitInput = {
 export type HitRow = HitInput & { rank: number; americanOdds: number };
 
 /**
- * The hits of one board, longest first. Hits at the same American odds share
- * a rank; among them the earlier week is listed first.
+ * The hits of one board, longest first. Each board crowns its own champion, so
+ * hits at the same American odds go by the most legs, pushed and voided ones
+ * included, then by the most hits their member has on this board. Hits equal
+ * on all three share a rank; among them the earlier week is listed first.
  */
 export function hitLeaderboard(hits: HitInput[]): HitRow[] {
+  const hitsBy = new Map<string, number>();
+  for (const { userId } of hits) {
+    hitsBy.set(userId, (hitsBy.get(userId) ?? 0) + 1);
+  }
+  const byRank = (a: Omit<HitRow, 'rank'>, b: Omit<HitRow, 'rank'>) =>
+    b.americanOdds - a.americanOdds ||
+    b.legs - a.legs ||
+    hitsBy.get(b.userId)! - hitsBy.get(a.userId)!;
+
   const rows = hits
     .map(hit => ({ ...hit, americanOdds: decimalToAmerican(hit.decimalOdds) }))
-    .sort(
-      (a, b) => b.americanOdds - a.americanOdds || a.weekNumber - b.weekNumber,
-    );
+    .sort((a, b) => byRank(a, b) || a.weekNumber - b.weekNumber);
 
   let rank = 0;
   return rows.map((row, index) => {
-    if (index === 0 || rows[index - 1].americanOdds !== row.americanOdds) {
+    if (index === 0 || byRank(rows[index - 1], row) !== 0) {
       rank = index + 1;
     }
     return { ...row, rank };

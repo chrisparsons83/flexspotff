@@ -41,7 +41,11 @@ vi.mock('~/services/auth.server', () => ({
   requireAdmin: vi.fn(),
 }));
 
-const YEAR = 2025;
+/**
+ * The season the recorded games are stored under: the game's first, since no
+ * week can be created before launch. Their dates stay as they were played.
+ */
+const YEAR = 2026;
 /**
  * Each round drives a dozen requests through the test database. A hook that
  * timed out would keep running beside the next test file, so allow plenty.
@@ -363,7 +367,7 @@ beforeAll(async () => {
     );
     return round ? scoresAt(round, new Date()) : { scores: [] };
   }) as never);
-  oddsApi = stubPostseasonFetch(POSTSEASON_2025, abbreviation =>
+  oddsApi = stubPostseasonFetch(POSTSEASON_2025, YEAR, abbreviation =>
     teamNames.get(abbreviation),
   );
 }, SLOW);

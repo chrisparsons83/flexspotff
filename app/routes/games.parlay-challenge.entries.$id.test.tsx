@@ -232,7 +232,9 @@ describe('games.parlay-challenge.entries.$id', () => {
 
     const data = await bodyOf(await save('line-thu', 'line-sun', 'line-mon'));
 
-    expect(data.message).toContain('price on this parlay has moved');
+    expect(data.message).toBe(
+      `The price moved on ${sundaySpread.label} (${sunday.awayTeam.mascot} at ${sunday.homeTeam.mascot}). Take that leg off and add it again at the new price.`,
+    );
     expect(parlayModel.saveParlay).not.toHaveBeenCalled();
   });
 
@@ -286,6 +288,61 @@ describe('games.parlay-challenge.entries.$id', () => {
       openWeek.id,
       2,
     );
+  });
+
+  describe('the same parlay again', () => {
+    // Saved before Sunday's price moved, so under that line's old ID.
+    const savedIn = (slot: number) =>
+      vi.mocked(parlayModel.getParlaysByUserAndWeek).mockResolvedValue([
+        {
+          id: `parlay-${slot}`,
+          slot,
+          locksAt: thursday.gameStartTime,
+          legs: [
+            { line: mondaySpread },
+            {
+              line: { ...sundaySpread, id: 'line-sun-old', isWithdrawn: true },
+            },
+            { line: thursdaySpread },
+          ],
+        },
+      ] as never);
+
+    it('refuses it in another slot, leaving the first as it was', async () => {
+      savedIn(2);
+
+      const data = await bodyOf(await save('line-thu', 'line-sun', 'line-mon'));
+
+      expect(data).toEqual({
+        status: 'error',
+        message:
+          'This is the same as Parlay 2. Change at least one leg to save.',
+      });
+      expect(parlayModel.saveParlay).not.toHaveBeenCalled();
+      expect(parlayModel.deleteParlay).not.toHaveBeenCalled();
+    });
+
+    it('saves it again in its own slot', async () => {
+      savedIn(1);
+
+      const data = await bodyOf(await save('line-thu', 'line-sun', 'line-mon'));
+
+      expect(data.status).toBe('success');
+    });
+
+    it('lets another member save it, checking only their own parlays', async () => {
+      vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue({
+        id: 'user-2',
+      } as never);
+
+      const data = await bodyOf(await save('line-thu', 'line-sun', 'line-mon'));
+
+      expect(data.status).toBe('success');
+      expect(parlayModel.getParlaysByUserAndWeek).toHaveBeenCalledWith(
+        'user-2',
+        openWeek.id,
+      );
+    });
   });
 
   it('allows only three parlays a week', async () => {

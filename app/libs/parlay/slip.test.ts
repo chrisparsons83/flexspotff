@@ -3,6 +3,7 @@ import {
   isLocked,
   locksAt,
   parlaysForWeek,
+  sameParlay,
   saveProblem,
   slipProblem,
   toggleLine,
@@ -170,6 +171,7 @@ describe('saveProblem', () => {
   const before = new Date('2027-01-10T12:00:00Z');
   const offered = (id: string, group: string, isWithdrawn = false) => ({
     ...line(id, group),
+    name: `Leg ${id}`,
     isWithdrawn,
   });
 
@@ -182,10 +184,28 @@ describe('saveProblem', () => {
     ).toBe(null);
   });
 
-  it('refuses a price that has moved since the page loaded', () => {
+  it('names the leg whose price has moved since the page loaded', () => {
     expect(
       saveProblem([offered('a', 'g1', true), offered('b', 'g2')], before),
-    ).toContain('price on this parlay has moved');
+    ).toBe(
+      'The price moved on Leg a. Take that leg off and add it again at the new price.',
+    );
+  });
+
+  it('names every leg that moved', () => {
+    expect(
+      saveProblem(
+        [
+          offered('a', 'g1', true),
+          offered('b', 'g2'),
+          offered('c', 'g3', true),
+          offered('d', 'g4', true),
+        ],
+        before,
+      ),
+    ).toBe(
+      'The prices moved on Leg a, Leg c and Leg d. Take those legs off and add them again at the new prices.',
+    );
   });
 
   it('refuses both sides of one bet, which the slip never sends', () => {
@@ -205,5 +225,35 @@ describe('saveProblem', () => {
     expect(
       saveProblem([offered('a', 'g1'), offered('b', 'g2')], sunday),
     ).toContain('kicked off');
+  });
+});
+
+describe('sameParlay', () => {
+  const bet = (playerName: string | null, point: number | null = null) => ({
+    nflGameId: 'game-1',
+    market: playerName ? 'player_1st_td' : 'totals',
+    selection: playerName ? 'Yes' : 'Over',
+    playerName,
+    point,
+  });
+  const over = bet(null, 47.5);
+  const lamb = bet('CeeDee Lamb');
+  const evans = bet('Mike Evans');
+  const saved = (...bets: ReturnType<typeof bet>[]) => ({
+    slot: 2,
+    legs: bets.map(line => ({ line })),
+  });
+
+  it('finds the same bets in another order, at whatever price', () => {
+    const repriced = { ...lamb, id: 'new-line', priceAmerican: 750 };
+    expect(sameParlay([over, repriced], [saved(lamb, over)])?.slot).toBe(2);
+  });
+
+  it('lets one leg, point or first scorer make the difference', () => {
+    const others = [saved(over, lamb)];
+    expect(sameParlay([over, evans], others)).toBeUndefined();
+    expect(sameParlay([bet(null, 48.5), lamb], others)).toBeUndefined();
+    expect(sameParlay([over], others)).toBeUndefined();
+    expect(sameParlay([over, lamb, evans], others)).toBeUndefined();
   });
 });

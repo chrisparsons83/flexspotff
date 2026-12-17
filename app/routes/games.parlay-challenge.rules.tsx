@@ -12,8 +12,9 @@ export default function ParlayChallengeRules() {
         <p>
           Each week, build up to {PARLAYS_PER_WEEK} parlays using the following:
           spreads, moneylines, totals and player props. A parlay can have
-          between {MIN_LEGS} to {MAX_LEGS} legs. Super Bowl week has one game,
-          so it allows one parlay.
+          between {MIN_LEGS} and {MAX_LEGS} legs, and you cannot save the same
+          parlay twice in a week. Super Bowl week has one game, so it allows one
+          parlay.
         </p>
         <p>
           Legs from the same game are priced as a same-game parlay, the way a
@@ -43,10 +44,15 @@ export default function ParlayChallengeRules() {
         <p>
           The leaderboard ranks hits, not members: every parlay that hits is a
           row, ranked by its odds, so one long hit beats any number of short
-          ones, and the same member can hold several places. The regular season
-          and the playoffs have separate leaderboards: the standings open on the
-          regular season's until its last game kicks off, then on the playoffs',
-          and a switch above the table shows the other.
+          ones, and the same member can hold several places. Hits at the same
+          odds are ranked by the most legs, then by the most hits their member
+          has on that leaderboard; if those are equal too, they share a place.
+        </p>
+        <p>
+          The regular season and the playoffs have separate leaderboards: the
+          standings open on the regular season's until its last game kicks off,
+          then on the playoffs', and a switch above the table shows the other.
+          The 2026 season is playoffs only.
         </p>
         <p>
           There is no penalty for missing a week, and a missed week's parlays do

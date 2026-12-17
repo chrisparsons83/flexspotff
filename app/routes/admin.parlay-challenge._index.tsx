@@ -11,6 +11,7 @@ import { Field } from '~/components/ui/field';
 import { NativeSelect } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
+import { PARLAY_LAUNCH, parlayHasLaunched } from '~/libs/parlay/launch';
 import { weekLabel } from '~/libs/parlay/standings';
 import {
   creditsMessage,
@@ -52,7 +53,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       throw new Error('No active season currently');
     }
 
-    // Any week can be made, so the game can start at Wild Card weekend.
+    // Any week from the launch on can be made.
     const newWeek = Number(formData.get('newWeekNumber'));
     if (
       !Number.isInteger(newWeek) ||
@@ -60,6 +61,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       newWeek > SUPER_BOWL_WEEK
     ) {
       return typedjson({ message: 'Pick a week from 1 to the Super Bowl.' });
+    }
+    if (!parlayHasLaunched(currentSeason.year, newWeek)) {
+      return typedjson({
+        message: `The game starts at the ${PARLAY_LAUNCH.year} ${weekLabel(
+          PARLAY_LAUNCH.week,
+        )}, so ${weekLabel(newWeek)} cannot be created.`,
+      });
     }
     if (await getParlayWeekByYearAndWeek(currentSeason.year, newWeek)) {
       return typedjson({ message: `${weekLabel(newWeek)} already exists.` });
@@ -201,7 +209,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   });
   requireAdmin(user);
 
-  let currentSeason = await getCurrentSeason();
+  const currentSeason = await getCurrentSeason();
   if (!currentSeason) {
     throw new Error('No active season currently');
   }
@@ -215,12 +223,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   ]);
   const made = new Set(parlayWeeks.map(week => week.weekNumber));
 
-  // Weeks not made yet that still have a game to bet on. The pick starts on
-  // the next after the newest, or the first still to play.
+  // Weeks from the launch on, not made yet, that still have a game to bet on.
+  // The pick starts on the next after the newest, or the first still to play.
   const newWeeks = Array.from(
     { length: SUPER_BOWL_WEEK },
     (_, i) => i + 1,
-  ).filter(week => !made.has(week) && !kickedOff.has(week));
+  ).filter(
+    week =>
+      parlayHasLaunched(currentSeason.year, week) &&
+      !made.has(week) &&
+      !kickedOff.has(week),
+  );
   const after = newest?.weekNumber ?? 0;
 
   return typedjson({

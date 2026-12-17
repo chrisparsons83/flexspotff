@@ -15,21 +15,21 @@ TypeScript client in `app/libs/parlay/` and is not kept in the repo; see
 
 Agreed on 15 December 2026.
 
-| Question                   | Decision                                                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Parlays per week           | 3, each in its own slot. Super Bowl week (week 22) allows 1                                                                                             |
-| What a parlay scores       | Its odds if every leg wins, nothing if any leg loses                                                                                                    |
-| Ranking                    | Each hit is its own row, longest odds first, so one member can hold several places. Equal odds share a rank; the earlier week goes first                |
-| Regular season vs playoffs | Two boards. The overview shows the current one; Full standings has a Regular Season or Playoffs box beside Week and Season                              |
-| Legs                       | At least 3, at most 15. The cap may go later                                                                                                            |
-| Locking                    | A parlay locks at the kickoff of its earliest leg and then cannot be edited. New parlays can be built until the week's last game locks                  |
-| Odds                       | Fixed at the price shown when the parlay is saved. Legs from one game are priced as a same-game parlay (see below)                                      |
-| Push or void leg           | Drops out; the parlay is paid at the odds of the legs left. All legs out: the parlay is void and scores nothing                                         |
-| Opposite sides             | A parlay holds one line per group. Both teams of a game can be on it unless the legs cannot both win: one team's moneyline with the other giving points |
-| Visibility                 | Others see a parlay once it locks; the week page counts those still hidden                                                                              |
-| Missed weeks               | No penalty, and no extra parlays later to make up for them                                                                                              |
-| Hand settling              | None. Every market settles from the final score or Sleeper stats                                                                                        |
-| Bookmaker                  | DraftKings, as the Spread Pool uses                                                                                                                     |
+| Question                   | Decision                                                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Parlays per week           | 3, each in its own slot. Super Bowl week (week 22) allows 1. The same bets cannot be saved twice in a week, in any order or at another price                                                                             |
+| What a parlay scores       | Its odds if every leg wins, nothing if any leg loses                                                                                                                                                                     |
+| Ranking                    | Each hit is its own row, longest odds first, so one member can hold several places. Equal odds go by most legs, then by the member's most hits on that board; if all are equal they share a rank, the earlier week first |
+| Regular season vs playoffs | Two boards. The overview shows the current one; Full standings has a Regular Season or Playoffs box beside Week and Season. 2026 has only the playoffs                                                                   |
+| Legs                       | At least 3, at most 15. The cap may go later                                                                                                                                                                             |
+| Locking                    | A parlay locks at the kickoff of its earliest leg and then cannot be edited. New parlays can be built until the week's last game locks                                                                                   |
+| Odds                       | Fixed at the price shown when the parlay is saved. Legs from one game are priced as a same-game parlay (see below)                                                                                                       |
+| Push or void leg           | Drops out; the parlay is paid at the odds of the legs left. All legs out: the parlay is void and scores nothing                                                                                                          |
+| Opposite sides             | A parlay holds one line per group. Both teams of a game can be on it unless the legs cannot both win: one team's moneyline with the other giving points                                                                  |
+| Visibility                 | Others see a parlay once it locks; the week page counts those still hidden                                                                                                                                               |
+| Missed weeks               | No penalty, and no extra parlays later to make up for them                                                                                                                                                               |
+| Hand settling              | None. Every market settles from the final score or Sleeper stats                                                                                                                                                         |
+| Bookmaker                  | DraftKings, as the Spread Pool uses                                                                                                                                                                                      |
 
 The playoffs may be dropped after the soft launch; they are only weeks 19 to 22,
 so dropping them is not a migration.
@@ -75,7 +75,7 @@ Rules, History, under `/games/parlay-challenge`.
 | Page         | URL                                             | What it shows                                                                                        |
 | ------------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Overview     | `/games/parlay-challenge`                       | This week's status and your parlays; the current board's top ten hits                                |
-| Standings    | `/games/parlay-challenge/standings/:year`       | The regular season board; `/:year/playoffs` is the playoffs board                                    |
+| Standings    | `/games/parlay-challenge/standings/:year`       | The regular season board; `/:year?board=playoffs` is the playoffs board                              |
 | Week results | `/games/parlay-challenge/standings/:year/:week` | Every locked parlay of the week as a card, hits first                                                |
 | My Entries   | `/games/parlay-challenge/entries`               | The weeks, as the other games list them (`EntryWeeks`)                                               |
 | Entry        | `/games/parlay-challenge/entries/:id`           | Games and their lines on the left, the slip with three tabs on the right; under the games on a phone |
@@ -322,7 +322,4 @@ exists to match the fantasy season, and this game does not follow it.
 
 ## Open questions
 
-All eight first-round questions are answered in [Decisions](#decisions). Left:
-
-1. When a saved parlay is refused because a price moved, the slip does not say
-   which leg moved.
+All eight first-round questions are answered in [Decisions](#decisions).

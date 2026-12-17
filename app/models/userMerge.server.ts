@@ -136,6 +136,14 @@ const MERGE_TABLES = [
     stayingReason: 'already has that pick',
   },
   {
+    table: 'parlay',
+    label: 'Parlay Challenge parlays',
+    select: { parlayWeekId: true, slot: true },
+    slotOf: (row: { parlayWeekId: string; slot: number }) =>
+      `${row.parlayWeekId}:${row.slot}`,
+    stayingReason: 'already has a parlay in that slot',
+  },
+  {
     table: 'qBSelection',
     label: 'QB Streaming selections',
     select: { qbStreamingWeekId: true },
@@ -707,6 +715,7 @@ export async function getMergedUsersWithLeftovers() {
           poolGamePicks: true,
           poolWeeksMissed: true,
           locksGamePick: true,
+          parlays: true,
           QBSelections: true,
           draftSlotPreferences: true,
           omniTeams: true,

@@ -200,6 +200,42 @@ describe('userMerge', () => {
     expect(left.map(e => e.year)).toEqual([2023]);
   });
 
+  it('moves parlays, counting one whose slot is taken as left over', async () => {
+    const [dup, canon, admin] = await Promise.all([
+      makeUser('Dup'),
+      makeUser('Canon'),
+      makeUser('Admin'),
+    ]);
+    const week = await prisma.parlayWeek.create({
+      data: { year: 2026, weekNumber: 19 },
+    });
+    const makeParlay = (userId: string, slot: number) =>
+      prisma.parlay.create({
+        data: {
+          userId,
+          parlayWeekId: week.id,
+          slot,
+          decimalOdds: 7,
+          locksAt: new Date('2027-01-09T18:00:00Z'),
+        },
+      });
+    const contested = await makeParlay(dup.id, 1);
+    const free = await makeParlay(dup.id, 2);
+    await makeParlay(canon.id, 1);
+
+    const plan = await mergeUsers(dup.id, canon.id, admin.id);
+
+    expect(plan.tables.find(t => t.table === 'parlay')).toMatchObject({
+      movingIds: [free.id],
+      stayingIds: [contested.id],
+      stayingReason: 'already has a parlay in that slot',
+    });
+    expect(await prisma.parlay.count({ where: { userId: canon.id } })).toBe(2);
+
+    const merged = await getMergedUsersWithLeftovers();
+    expect(merged.find(user => user.id === dup.id)?.leftoverCount).toBe(1);
+  });
+
   it('moves DFS Survivor weeks and entries by database cascade', async () => {
     const [dup, canon, admin] = await Promise.all([
       makeUser('Dup'),
