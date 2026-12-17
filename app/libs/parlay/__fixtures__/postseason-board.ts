@@ -264,7 +264,8 @@ export function stubPostseasonFetch(
       return reply(inWindow(all.flatMap(board => board.gameOdds)), 3);
     }
 
-    const stats = /^\/v1\/stats\/nfl\/post\/2025\/(\d)$/.exec(url.pathname);
+    // Whatever season a test stores the recorded games under.
+    const stats = /^\/v1\/stats\/nfl\/post\/\d{4}\/(\d)$/.exec(url.pathname);
     if (url.hostname.endsWith('.sleeper.app') && stats) {
       const round = rounds.find(
         round => round.sleeperWeek === Number(stats[1]),

@@ -20,6 +20,9 @@ export const handle: RouteHandle = {
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const year = Number(params.year);
   const weekNumber = Number(params.week);
+  if (!Number.isInteger(year) || !Number.isInteger(weekNumber)) {
+    throw new Response('No such week', { status: 404 });
+  }
 
   const parlayWeek = await getParlayWeekByYearAndWeek(year, weekNumber);
   // A week an admin has not opened does not exist as far as members can tell.

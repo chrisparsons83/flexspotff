@@ -5,8 +5,6 @@ import { FOCUS_RING } from '~/components/ui/styles';
 import { PHASE_LABEL, type ParlayPhase } from '~/libs/parlay/standings';
 import { cn } from '~/utils';
 
-const PHASES: ParlayPhase[] = ['regular', 'playoffs'];
-
 /** What each board covers, under its name. */
 const SPAN: Record<ParlayPhase, string> = {
   regular: 'Weeks 1 to 18',
@@ -22,20 +20,24 @@ export const boardHref = (base: string, year: number, phase: ParlayPhase) =>
 
 /**
  * The two boards side by side, as large links: the one shown carries the
- * accent, and each names the weeks it covers.
+ * accent, and each names the weeks it covers. A season with one board has
+ * nothing to switch to, so it shows no switch.
  */
 export function ParlayBoardSwitch({
   base,
   year,
   phase,
+  boards,
 }: {
   base: string;
   year: number;
   phase: ParlayPhase;
+  boards: ParlayPhase[];
 }) {
+  if (boards.length < 2) return null;
   return (
     <nav aria-label='Leaderboard' className='grid max-w-2xl grid-cols-2 gap-2'>
-      {PHASES.map(option => {
+      {boards.map(option => {
         const current = option === phase;
         return (
           <Link

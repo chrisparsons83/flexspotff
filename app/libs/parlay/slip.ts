@@ -2,6 +2,7 @@
  * The rules for building a parlay, kept apart from the page so the entry form
  * and the server's save check apply the same ones.
  */
+import { lineKey } from './lines';
 import { SUPER_BOWL_WEEK } from '~/utils/nfl-weeks';
 
 export const PARLAYS_PER_WEEK = 3;
@@ -117,14 +118,19 @@ export function slipProblem(legs: SlipLine[], now: Date): string | null {
 /**
  * The server's check on a submitted parlay: everything the slip checks, plus
  * what a hand-made request could get past it. A withdrawn line is a price that
- * has moved since the page loaded.
+ * has moved since the page loaded; `name` is what the member knows it by.
  */
 export function saveProblem(
-  legs: (SlipLine & { isWithdrawn: boolean })[],
+  legs: (SlipLine & { isWithdrawn: boolean; name: string })[],
   now: Date,
 ): string | null {
-  if (legs.some(leg => leg.isWithdrawn)) {
-    return 'A price on this parlay has moved. Take that leg off and add it again at the new price.';
+  const moved = legs.filter(leg => leg.isWithdrawn).map(leg => leg.name);
+  if (moved.length > 0) {
+    // British English for "A, B and C", as the rest of the site lists things.
+    const names = new Intl.ListFormat('en-GB').format(moved);
+    return moved.length === 1
+      ? `The price moved on ${names}. Take that leg off and add it again at the new price.`
+      : `The prices moved on ${names}. Take those legs off and add them again at the new prices.`;
   }
   if (new Set(legs.map(leg => leg.group)).size < legs.length) {
     return 'A parlay can hold only one side of each bet.';
@@ -133,4 +139,23 @@ export function saveProblem(
     return `A parlay can have at most ${MAX_LEGS} legs.`;
   }
   return slipProblem(legs, now);
+}
+
+type Bet = Parameters<typeof lineKey>[0];
+
+/**
+ * The first of a member's other parlays holding exactly these bets, in any
+ * order. Bets are compared rather than line IDs, since a price that moves
+ * comes back as a new line and would let the same parlay through again.
+ */
+export function sameParlay<T extends { legs: { line: Bet }[] }>(
+  bets: Bet[],
+  others: T[],
+): T | undefined {
+  const keys = new Set(bets.map(lineKey));
+  return others.find(
+    ({ legs }) =>
+      legs.length === keys.size &&
+      legs.every(leg => keys.has(lineKey(leg.line))),
+  );
 }

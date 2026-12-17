@@ -23,27 +23,24 @@ describe('currentParlayPhase', () => {
   });
 
   it('shows the regular season while it is being played', async () => {
-    expect(await currentParlayPhase(2026)).toBe('regular');
+    expect(await currentParlayPhase(2027)).toBe('regular');
   });
 
   it('shows the playoffs once every regular-season game has kicked off', async () => {
     vi.mocked(nflGameModel.getKickedOffNflWeeks).mockResolvedValue(
       new Set(Array.from({ length: 18 }, (_, i) => i + 1)),
     );
-    expect(await currentParlayPhase(2026)).toBe('playoffs');
+    expect(await currentParlayPhase(2027)).toBe('playoffs');
   });
 
-  it('shows the playoffs for a season that starts at Wild Card', async () => {
-    vi.mocked(parlayWeekModel.getNewestParlayWeekForYear).mockResolvedValue(
-      week(19),
-    );
+  it('always shows the playoffs for 2026, which has no other board', async () => {
     expect(await currentParlayPhase(2026)).toBe('playoffs');
   });
 });
 
 describe('choosing a board', () => {
   const at = (query: string) =>
-    new Request(`http://x/games/parlay-challenge/standings/2026${query}`);
+    new Request(`http://x/games/parlay-challenge/standings/2027${query}`);
 
   it('reads the board asked for, and ignores anything else', () => {
     expect(boardParam(at('?board=playoffs'))).toBe('playoffs');
@@ -58,7 +55,7 @@ describe('choosing a board', () => {
       week(15),
     );
     vi.mocked(parlayWeekModel.getParlayWeeksByYear).mockResolvedValue([]);
-    vi.mocked(parlayModel.getParlayYears).mockResolvedValue([2026]);
+    vi.mocked(parlayModel.getParlayYears).mockResolvedValue([2027]);
     const hit = (id: string, weekNumber: number) => ({
       id,
       userId: 'u1',
@@ -75,8 +72,12 @@ describe('choosing a board', () => {
     const ids = (board: Awaited<ReturnType<typeof parlayBoard>>) =>
       board.rows.map(row => row.parlayId);
     // With no choice the season's own board, here the regular season.
-    expect(ids(await parlayBoard(2026))).toEqual(['regular-hit']);
-    expect(ids(await parlayBoard(2026, 'playoffs'))).toEqual(['wild-card-hit']);
-    expect((await parlayBoard(2026, 'playoffs')).phase).toBe('playoffs');
+    expect(ids(await parlayBoard(2027))).toEqual(['regular-hit']);
+    expect(ids(await parlayBoard(2027, 'playoffs'))).toEqual(['wild-card-hit']);
+    expect((await parlayBoard(2027, 'playoffs')).phase).toBe('playoffs');
+    // 2026 has no regular season board to ask for.
+    const launch = await parlayBoard(2026, 'regular');
+    expect(launch).toMatchObject({ phase: 'playoffs', boards: ['playoffs'] });
+    expect(ids(launch)).toEqual(['wild-card-hit']);
   });
 });

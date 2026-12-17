@@ -1,4 +1,4 @@
-import { PLAYOFF_GAMES, parlayAutomationCovers } from './launch';
+import { PLAYOFF_GAMES, parlayAutomationCovers, parlayBoards } from './launch';
 import { describe, expect, it } from 'vitest';
 
 describe('parlayAutomationCovers', () => {
@@ -31,5 +31,13 @@ describe('parlayAutomationCovers', () => {
 
   it('knows each round’s size', () => {
     expect(Object.values(PLAYOFF_GAMES)).toEqual([6, 4, 2, 1]);
+  });
+});
+
+describe('parlayBoards', () => {
+  it('has none before launch, the playoffs in 2026 and both from 2027', () => {
+    expect(parlayBoards(2025)).toEqual([]);
+    expect(parlayBoards(2026)).toEqual(['playoffs']);
+    expect(parlayBoards(2027)).toEqual(['regular', 'playoffs']);
   });
 });

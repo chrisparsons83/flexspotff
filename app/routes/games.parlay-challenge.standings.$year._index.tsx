@@ -19,7 +19,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 };
 
 export default function ParlayChallengeBoard() {
-  const { year, phase, rows, years, weeks } =
+  const { year, phase, boards, rows, years, weeks } =
     useTypedLoaderData<typeof loader>();
 
   return (
@@ -32,7 +32,12 @@ export default function ParlayChallengeBoard() {
       title={`${year} ${PHASE_LABEL[phase]} Standings`}
     >
       <div className='grid gap-4'>
-        <ParlayBoardSwitch base={BASE} year={year} phase={phase} />
+        <ParlayBoardSwitch
+          base={BASE}
+          year={year}
+          phase={phase}
+          boards={boards}
+        />
         <ParlayBoardTable phase={phase} rows={rows} />
       </div>
     </StandingsSection>

@@ -1,3 +1,4 @@
+import { parlayBoards } from './launch';
 import {
   type ParlayPhase,
   hitLeaderboard,
@@ -40,13 +41,16 @@ export async function parlayLeaderboard(year: number, phase: ParlayPhase) {
 
 /**
  * The board a season shows: the playoffs once every regular-season game has
- * kicked off, or once a playoff week exists for a season that starts there;
- * the regular season until then. A past season shows its playoffs.
+ * kicked off, the regular season until then. A past season shows its playoffs,
+ * and a season with one board always shows that one.
  */
 export async function currentParlayPhase(
   year: number,
   now = new Date(),
 ): Promise<ParlayPhase> {
+  const boards = parlayBoards(year);
+  if (boards.length === 1) return boards[0];
+
   const [kickedOff, newest] = await Promise.all([
     getKickedOffNflWeeks(year, now),
     getNewestParlayWeekForYear(year),
@@ -62,11 +66,13 @@ export function boardParam(request: Request): ParlayPhase | undefined {
 }
 
 /**
- * One season's board, the one asked for or else the one the season is in,
- * with every week members have seen for the week picker.
+ * One season's board, the one asked for if the season has it or else the one
+ * the season is in, with every week members have seen for the week picker.
  */
 export async function parlayBoard(year: number, asked?: ParlayPhase) {
-  const phase = asked ?? (await currentParlayPhase(year));
+  const boards = parlayBoards(year);
+  const phase =
+    asked && boards.includes(asked) ? asked : await currentParlayPhase(year);
   const [rows, weeks, years] = await Promise.all([
     parlayLeaderboard(year, phase),
     getParlayWeeksByYear(year),
@@ -76,6 +82,7 @@ export async function parlayBoard(year: number, asked?: ParlayPhase) {
   return {
     year,
     phase,
+    boards,
     rows,
     years,
     weeks: weeks.filter(week => week.isOpen).map(week => week.weekNumber),
