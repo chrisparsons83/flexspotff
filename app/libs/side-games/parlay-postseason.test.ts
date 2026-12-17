@@ -367,7 +367,7 @@ beforeAll(async () => {
     );
     return round ? scoresAt(round, new Date()) : { scores: [] };
   }) as never);
-  oddsApi = stubPostseasonFetch(POSTSEASON_2025, abbreviation =>
+  oddsApi = stubPostseasonFetch(POSTSEASON_2025, YEAR, abbreviation =>
     teamNames.get(abbreviation),
   );
 }, SLOW);

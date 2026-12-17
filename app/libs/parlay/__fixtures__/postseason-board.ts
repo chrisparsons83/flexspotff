@@ -230,6 +230,7 @@ const reply = (body: unknown, cost = 0) =>
  */
 export function stubPostseasonFetch(
   rounds: RecordedRound[],
+  year: number,
   teamName: (abbreviation: string) => string | undefined,
 ) {
   const urls: URL[] = [];
@@ -264,8 +265,10 @@ export function stubPostseasonFetch(
       return reply(inWindow(all.flatMap(board => board.gameOdds)), 3);
     }
 
-    // Whatever season a test stores the recorded games under.
-    const stats = /^\/v1\/stats\/nfl\/post\/\d{4}\/(\d)$/.exec(url.pathname);
+    // The season the test stores the recorded games under, and no other.
+    const stats = new RegExp(`^/v1/stats/nfl/post/${year}/(\\d)$`).exec(
+      url.pathname,
+    );
     if (url.hostname.endsWith('.sleeper.app') && stats) {
       const round = rounds.find(
         round => round.sleeperWeek === Number(stats[1]),
