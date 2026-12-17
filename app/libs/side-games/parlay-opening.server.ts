@@ -28,8 +28,7 @@ const MAX_OPEN_ATTEMPTS = 4;
 
 /**
  * The Parlay Challenge half of the opening phase, for the weeks
- * `parlayAutomationCovers`: weeks 1 to 17 and the playoffs, from the 2026
- * Wild Card round on.
+ * `parlayAutomationCovers`: the playoffs in 2026, and weeks 1 to 17 from 2027.
  *
  * It opens at 8am Eastern on the Tuesday before the week's first kickoff, like
  * the Spread Pool, once DraftKings has game lines on every game still to play.
@@ -51,7 +50,7 @@ const MAX_OPEN_ATTEMPTS = 4;
 export const parlayChallengeOpener: SideGameOpener = {
   game: 'Parlay Challenge',
   async openWeek(year, week, firstGameStart, now) {
-    // Before launch, and outside the automated weeks: no odds call, no row.
+    // A board the season lacks, or a week past 17: no odds call, no row.
     if (!parlayAutomationCovers(year, week)) return { status: 'skipped' };
     if (!sideGameWeekIsDue(week, firstGameStart, now, true)) {
       return { status: 'skipped' };

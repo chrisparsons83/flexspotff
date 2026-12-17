@@ -4,8 +4,8 @@ Working name. A new side game: each week a member builds up to three parlays
 from lines on offer, and the standings rank the longest odds that hit. A parlay
 that misses scores nothing, however long it was.
 
-Launch target: the 2026 NFL playoffs (Wild Card weekend, around 9 January 2027),
-then every regular season week and the postseason from 2027.
+Launch target: the 2026 NFL playoffs (Wild Card weekend, around 9 January 2027).
+From 2027 it runs for the regular season only.
 
 The markets came as a Python script against The Odds API. It is now the
 TypeScript client in `app/libs/parlay/` and is not kept in the repo; see
@@ -20,7 +20,7 @@ Agreed on 15 December 2026.
 | Parlays per week           | 3, each in its own slot. Super Bowl week (week 22) allows 1. The same bets cannot be saved twice in a week, in any order or at another price                                                                             |
 | What a parlay scores       | Its odds if every leg wins, nothing if any leg loses                                                                                                                                                                     |
 | Ranking                    | Each hit is its own row, longest odds first, so one member can hold several places. Equal odds go by most legs, then by the member's most hits on that board; if all are equal they share a rank, the earlier week first |
-| Regular season vs playoffs | Two boards. The overview shows the current one; Full standings has a Regular Season or Playoffs box beside Week and Season. 2026 has only the playoffs                                                                   |
+| Regular season vs playoffs | One board a season: the playoffs in 2026, the regular season from 2027. A season with both would have two boards, with a switch between them on the standings                                                            |
 | Legs                       | At least 3, at most 15. The cap may go later                                                                                                                                                                             |
 | Locking                    | A parlay locks at the kickoff of its earliest leg and then cannot be edited. New parlays can be built until the week's last game locks                                                                                   |
 | Odds                       | Fixed at the price shown when the parlay is saved. Legs from one game are priced as a same-game parlay (see below)                                                                                                       |
@@ -31,8 +31,10 @@ Agreed on 15 December 2026.
 | Hand settling              | None. Every market settles from the final score or Sleeper stats                                                                                                                                                         |
 | Bookmaker                  | DraftKings, as the Spread Pool uses                                                                                                                                                                                      |
 
-The playoffs may be dropped after the soft launch; they are only weeks 19 to 22,
-so dropping them is not a migration.
+The playoffs were dropped from 2027 on 17 December 2026, and may return if
+members ask for them. The code for them stays. To bring them back for a season,
+add its year to `PLAYOFF_SEASONS` in `app/libs/parlay/launch.ts`; `parlayBoards`
+there says which boards a season has, and everything else reads it.
 
 ### Same-game pricing
 
@@ -75,7 +77,7 @@ Rules, History, under `/games/parlay-challenge`.
 | Page         | URL                                             | What it shows                                                                                        |
 | ------------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Overview     | `/games/parlay-challenge`                       | This week's status and your parlays; the current board's top ten hits                                |
-| Standings    | `/games/parlay-challenge/standings/:year`       | The regular season board; `/:year?board=playoffs` is the playoffs board                              |
+| Standings    | `/games/parlay-challenge/standings/:year`       | The season's board; with two, `/:year?board=playoffs` is the playoffs board                          |
 | Week results | `/games/parlay-challenge/standings/:year/:week` | Every locked parlay of the week as a card, hits first                                                |
 | My Entries   | `/games/parlay-challenge/entries`               | The weeks, as the other games list them (`EntryWeeks`)                                               |
 | Entry        | `/games/parlay-challenge/entries/:id`           | Games and their lines on the left, the slip with three tabs on the right; under the games on a phone |
@@ -132,6 +134,8 @@ Why this shape:
   for the other games.
 
 ## Playoff games
+
+This applies only to seasons with playoffs, which so far is 2026.
 
 Postseason games are synced from Sleeper like the regular season, and stored as
 weeks 19 to 22 so they line up with the parlay weeks. Sleeper numbers them as
@@ -283,9 +287,12 @@ and `SCORING_GAMES` lists of `app/libs/side-games/sync.server.ts`. Which weeks
 they touch is `parlayAutomationCovers` in `app/libs/parlay/launch.ts`:
 
 - **2026:** the playoffs only, weeks 19 to 22. The game launches at Wild Card,
-  so no 2026 regular-season week is ever created on its own.
-- **From 2027:** weeks 1 to 17, as the other side games, and the playoffs. Week
-  18 is left to an admin, as it is for every side game (ADR 0001).
+  so no 2026 regular-season week is ever created on its own. These are played in
+  January and February 2027, but the year is the season's, so the 2026 season
+  must stay the current one until the Super Bowl is scored.
+- **From 2027:** weeks 1 to 17, as the other side games. Week 18 is left to an
+  admin, as it is for every side game (ADR 0001). There are no playoffs, so no
+  later round is synced, opened or scored, and none can be created by hand.
 
 - **Opening** at 8am Eastern on the Tuesday before the first kickoff, with game
   lines and props. The week is written as a closed, automation-owned week, and
@@ -317,8 +324,8 @@ they touch is `parlayAutomationCovers` in `app/libs/parlay/launch.ts`:
   Score; this should be rare.
 - A week that never opened is not scored, since nothing could be entered.
 
-Running past week 17 is an exception to ADR 0001 for this game only: the cap
-exists to match the fantasy season, and this game does not follow it.
+Running into the playoffs is an exception to ADR 0001 for this game only: the
+cap exists to match the fantasy season, and this game does not follow it.
 
 ## Open questions
 

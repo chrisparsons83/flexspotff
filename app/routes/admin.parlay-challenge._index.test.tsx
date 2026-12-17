@@ -166,7 +166,31 @@ describe('admin.parlay-challenge action', () => {
     expect(parlayWeekModel.createParlayWeek).not.toHaveBeenCalled();
   });
 
-  it('will not create a week from before the game launched', async () => {
+  it('will not create a playoff week from 2027, but will create week 18', async () => {
+    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+      year: 2027,
+    } as never);
+    vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
+      null,
+    );
+
+    expect(
+      await messageOf(
+        await postForm({ _action: 'createNewWeek', newWeekNumber: '19' }),
+      ),
+    ).toBe(
+      'The 2027 Parlay Challenge has no playoffs, so Wild Card cannot be created.',
+    );
+    expect(parlayWeekModel.createParlayWeek).not.toHaveBeenCalled();
+
+    expect(
+      await messageOf(
+        await postForm({ _action: 'createNewWeek', newWeekNumber: '18' }),
+      ),
+    ).toBe('Week 18 has been created');
+  });
+
+  it('will not create a 2026 regular season week', async () => {
     vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
       null,
     );
@@ -177,7 +201,7 @@ describe('admin.parlay-challenge action', () => {
     });
 
     expect(await messageOf(response)).toBe(
-      'The game starts at the 2026 Wild Card, so Week 17 cannot be created.',
+      'The 2026 Parlay Challenge has no regular season, so Week 17 cannot be created.',
     );
     expect(parlayWeekModel.createParlayWeek).not.toHaveBeenCalled();
   });
@@ -370,7 +394,7 @@ describe('admin.parlay-challenge week picker', () => {
     } as never);
   });
 
-  it('leaves out the weeks before launch', async () => {
+  it('offers only the playoffs in 2026', async () => {
     const { newWeeks, nextWeek } = await picker([]);
 
     expect(newWeeks).toEqual([19, 20, 21, 22]);
@@ -384,19 +408,19 @@ describe('admin.parlay-challenge week picker', () => {
     const played = Array.from({ length: 14 }, (_, i) => i + 1);
     const { newWeeks, nextWeek } = await picker([], played);
 
-    expect(newWeeks).toEqual([15, 16, 17, 18, 19, 20, 21, 22]);
+    expect(newWeeks).toEqual([15, 16, 17, 18]);
     expect(nextWeek).toBe(15);
   });
 
-  it('starts at Wild Card once the regular season is played', async () => {
+  it('has nothing left to make once the 2027 regular season is played', async () => {
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       year: 2027,
     } as never);
     const played = Array.from({ length: 18 }, (_, i) => i + 1);
     const { newWeeks, nextWeek } = await picker([], played);
 
-    expect(newWeeks).toEqual([19, 20, 21, 22]);
-    expect(nextWeek).toBe(19);
+    expect(newWeeks).toEqual([]);
+    expect(nextWeek).toBeNull();
   });
 
   it('offers the week after the newest, and only weeks not made', async () => {

@@ -33,13 +33,14 @@ vi.mock('~/libs/admin-alerts.server', () => ({
   postAdminAlert: vi.fn(),
 }));
 // The opening tests run in the 2026 regular season, which the real gate leaves
-// to an admin: read each 2026 week as the 2027 one, which is automated.
+// to an admin: read each of its weeks as the 2027 one, which is automated. The
+// playoffs are real in 2026, so they are left as they are.
 vi.mock('~/libs/parlay/launch', async () => {
   const actual = await vi.importActual<typeof launch>('~/libs/parlay/launch');
   return {
     ...actual,
     parlayAutomationCovers: (year: number, week: number) =>
-      actual.parlayAutomationCovers(year + 1, week),
+      actual.parlayAutomationCovers(week > 18 ? year : year + 1, week),
   };
 });
 vi.mock('~/libs/dfs-survivor/player-week-scores.server');
@@ -431,6 +432,20 @@ describe('syncSideGameWeeks', () => {
         week,
       );
     }
+  });
+
+  it('never asks about the playoff rounds of a season without them', async () => {
+    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+      year: 2027,
+    } as never);
+    vi.mocked(nflGameModel.getCurrentNflWeek).mockResolvedValue(18);
+
+    await syncSideGameWeeks(now);
+
+    const asked = vi
+      .mocked(parlayWeekModel.getParlayWeekByYearAndWeek)
+      .mock.calls.map(([, week]) => week);
+    expect(asked.some(week => week > 18)).toBe(false);
   });
 
   it('leaves the playoff rounds alone during the regular season', async () => {
@@ -1977,6 +1992,31 @@ describe('syncSideGameWeeks', () => {
           expect(
             poolWeekModel.getPoolWeekByYearAndWeek,
           ).not.toHaveBeenCalledWith(2026, 22);
+        });
+
+        it('does nothing in a season without playoffs, even once a round is set or overdue', async () => {
+          const api = stubOddsApi();
+          vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+            year: 2027,
+          } as never);
+          playoffSchedule(22, [{ ...WEEK6_NFL_GAMES[0], week: 22 }]);
+          const opening = await syncSideGameWeeks(WEEK6_OPENS);
+          playoffSchedule(20, []);
+          const overdue = await syncSideGameWeeks(BRACKET_DUE);
+
+          for (const report of [opening, overdue]) {
+            expect(report.errors).toEqual([]);
+            expect(report.opened).toEqual([]);
+          }
+          // Not even Sleeper is asked for the rounds.
+          for (const week of [19, 20, 21, 22]) {
+            expect(syncs.syncNflGameWeek).not.toHaveBeenCalledWith(2027, [
+              week,
+            ]);
+          }
+          expect(api.fetchMock).not.toHaveBeenCalled();
+          expect(parlayWeekModel.createClosedParlayWeek).not.toHaveBeenCalled();
+          expect(parlayAlerts()).toEqual([]);
         });
 
         it('waits, without calling the Odds API, until every game of the round is set', async () => {

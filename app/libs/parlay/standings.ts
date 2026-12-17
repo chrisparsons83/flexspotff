@@ -6,7 +6,8 @@ import { FIRST_POSTSEASON_WEEK } from '~/utils/nfl-weeks';
  * hit is a row, ranked by its odds. One long hit beats any number of short
  * ones, and a member with the three longest hits holds the top three places.
  *
- * The regular season and the playoffs are separate boards. Playoff rounds
+ * The regular season and the playoffs are separate boards, and a season may
+ * have only one of them (`parlayBoards` in `launch.ts`). Playoff rounds
  * continue the week numbering: 19 to 22, Wild Card to the Super Bowl.
  */
 
