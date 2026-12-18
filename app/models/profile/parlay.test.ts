@@ -1,12 +1,18 @@
 /**
- * The Parlay tab's queries and the champion badge, against the test database.
+ * The Parlay tab's queries, the champion badge and the dashboard's standing,
+ * against the test database.
  * The 2026 season is the playoffs only, so it is over once the Super Bowl is
  * scored, and not before.
  */
-import { countParlayTitles, getParlayProfile } from './parlay.server';
+import {
+  countParlayTitles,
+  getFieldParlays,
+  getParlayProfile,
+} from './parlay.server';
 import { getProfileSummary } from './summary.server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '~/db.server';
+import { parlayStanding } from '~/libs/dashboard/week';
 import type { ParlayLegResult, ParlayResult } from '~/libs/parlay/odds';
 import { truncateDB } from '~/utils/vitest';
 
@@ -218,5 +224,32 @@ describe('the Parlay Challenge champion', () => {
     const profile = await getParlayProfile(me.id);
     if (!profile.hasPlayed) throw new Error('expected a profile');
     expect(profile.seasons[0].finish).toMatchObject({ rank: 1, fieldSize: 1 });
+  });
+});
+
+describe('the dashboard’s Parlay standing', () => {
+  beforeEach(async () => {
+    await truncateDB();
+  });
+
+  it('is the profile’s finish, from the weeks the season has', async () => {
+    const { me, ann, parlay } = await board();
+    await parlay(ann.id, 1, 'WON', 11, ['WON', 'WON']);
+    await parlay(ann.id, 2, 'WON', 9, ['WON', 'WON']);
+    await parlay(me.id, 1, 'WON', 6.25, ['WON', 'WON']);
+    // A 2026 regular season week: neither the profile nor the dashboard counts it.
+    await parlay(me.id, 2, 'WON', 500, ['WON', 'WON'], 15);
+
+    const hits = await getFieldParlays([2026], 'WON');
+    expect(hits.map(hit => hit.weekNumber)).toEqual([19, 19, 19]);
+
+    const profile = await getParlayProfile(me.id);
+    if (!profile.hasPlayed) throw new Error('expected a profile');
+    const standing = parlayStanding(hits, me.id, 2026, null);
+    expect(standing).toMatchObject({ rank: 2, of: 2, total: '+525' });
+    expect(profile.seasons[0].finish).toMatchObject({
+      rank: standing!.rank,
+      fieldSize: standing!.of,
+    });
   });
 });

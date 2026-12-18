@@ -5,17 +5,21 @@ import {
   type MemberWeekFacts,
   type PickWeek,
   cupFacts,
+  parlayStanding,
   pointsLeague,
 } from './week';
 import { prisma } from '~/db.server';
 import { getCupBracket } from '~/libs/cup/bracket.server';
 import { projectDfsWeeks } from '~/libs/dfs-survivor/projection.server';
 import { getLastWeeks, type WeeklyGame } from '~/libs/games/last-week.server';
+import { parlayWeekRuns } from '~/libs/parlay/launch';
 import { poolTitle } from '~/libs/survivor/views';
 import { getEntryByUserAndYear } from '~/models/fsquared.server';
 import { getLocksWeeksByYear } from '~/models/locksweek.server';
 import { getCurrentNflWeek } from '~/models/nflgame.server';
+import { getParlayWeeksByYear } from '~/models/parlayweek.server';
 import { getPoolWeeksByYear } from '~/models/poolweek.server';
+import { getFieldParlays } from '~/models/profile/parlay.server';
 import { hasBeenPlayed, pairTeamGames } from '~/models/profile/shared.server';
 import {
   dfsSurvivorSeasonTotals,
@@ -138,6 +142,58 @@ async function locksFacts(
     isOpen: week.isOpen,
     isScored: week.isWeekScored,
     picks,
+  };
+}
+
+/**
+ * The member's Parlay Challenge week, and where they stand this season. Only
+ * weeks the season has count, and the season's hits are read as the profile's
+ * Parlay tab reads them, so the two rank the same field.
+ */
+async function parlayFacts(
+  userId: string,
+  year: number,
+): Promise<{ week: PickWeek | null; standing: GameStanding | null }> {
+  const [weeks, hits] = await Promise.all([
+    getParlayWeeksByYear(year).then(all =>
+      all.filter(parlayWeek => parlayWeekRuns(year, parlayWeek.weekNumber)),
+    ),
+    getFieldParlays([year], 'WON'),
+  ]);
+  // Newest first, so these are the open week and the newest scored one.
+  const week = weeks.find(parlayWeek => parlayWeek.isOpen) ?? weeks[0];
+  const scored = weeks.find(parlayWeek => parlayWeek.isWeekScored);
+  const [picks, graded] = await Promise.all([
+    week
+      ? prisma.parlay.count({ where: { userId, parlayWeekId: week.id } })
+      : 0,
+    scored
+      ? prisma.parlay.count({
+          where: {
+            userId,
+            parlayWeekId: scored.id,
+            result: { not: 'PENDING' },
+          },
+        })
+      : 0,
+  ]);
+  return {
+    week: week
+      ? {
+          id: week.id,
+          week: week.weekNumber,
+          isOpen: week.isOpen,
+          isScored: week.isWeekScored,
+          picks,
+          isLast: !parlayWeekRuns(year, week.weekNumber + 1),
+        }
+      : null,
+    standing: parlayStanding(
+      hits,
+      userId,
+      year,
+      scored ? { weekNumber: scored.weekNumber, played: graded > 0 } : null,
+    ),
   };
 }
 
@@ -339,6 +395,7 @@ export async function getMemberWeek(
     qbStreaming,
     spreadPool,
     locks,
+    parlay,
     dfsSurvivor,
     survivor,
     fSquaredEntry,
@@ -356,6 +413,7 @@ export async function getMemberWeek(
     qbStreamingFacts(userId, year),
     spreadPoolFacts(userId, year),
     locksFacts(userId, year),
+    parlayFacts(userId, year),
     dfsSurvivorFacts(userId, year, week, now),
     prisma.survivorEntry.findMany({
       where: { userId, pool: { year } },
@@ -384,8 +442,11 @@ export async function getMemberWeek(
     qbStreaming,
     spreadPool,
     locks,
+    parlay: parlay.week,
     dfsSurvivor,
-    standings,
+    standings: parlay.standing
+      ? { ...standings, parlay: parlay.standing }
+      : standings,
     survivor: survivor.map(entry => ({
       poolId: entry.pool.id,
       name: poolTitle(entry.pool),
