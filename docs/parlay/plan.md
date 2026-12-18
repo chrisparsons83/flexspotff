@@ -123,7 +123,8 @@ the open week until the member has a parlay in it, and reads Not Open Yet
 between weeks unless no week follows (`parlayWeekRuns`). Season Standing is the
 member's **finish** with their longest hit, "2nd (+1,250)", from the same hits
 the profile ranks. Last Week ranks the newest scored week's hits alone the same
-way, or reads No Hits when every parlay they had in it missed.
+way, or reads No Hits when every parlay they had in it missed, even before their
+first hit.
 
 ### Visuals
 

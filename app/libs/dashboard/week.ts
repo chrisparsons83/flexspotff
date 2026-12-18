@@ -9,6 +9,7 @@
  */
 import type { ProjectedScore } from '~/libs/dfs-survivor/projection';
 import { pts } from '~/libs/guillotine/display';
+import { parlayWeekRuns } from '~/libs/parlay/launch';
 import { decimalToAmerican, formatAmerican } from '~/libs/parlay/odds';
 import {
   CUP_ROUNDS,
@@ -65,11 +66,15 @@ export type PickWeek = {
 
 /** Where the member stands in one game this season. */
 export type GameStanding = {
-  rank: number;
+  /**
+   * Null with `of` and `total` when they have a last week but no place this
+   * season yet, as a Parlay Challenge member who has never hit.
+   */
+  rank: number | null;
   /** How many are ranked. */
-  of: number;
+  of: number | null;
   /** The season total, formatted. */
-  total: string;
+  total: string | null;
   /** Their result in the game's newest scored week, without the week. */
   lastWeek: string | null;
   /** That result as it reads inside brackets, if that differs. */
@@ -459,6 +464,10 @@ const GAMES: {
   },
 ];
 
+/** No Parlay Challenge week follows this one. */
+export const parlayIsLast = (year: number, week: number) =>
+  !parlayWeekRuns(year, week + 1);
+
 /** The longest of these hits, as its American odds read: "+1,250". */
 const longestOdds = (hits: FieldParlay[]) =>
   formatAmerican(
@@ -469,8 +478,9 @@ const longestOdds = (hits: FieldParlay[]) =>
  * Where the member stands in the Parlay Challenge, from the season's hits. The
  * standings rank hits, but the place here is the member's finish among the
  * members who hit, as the profile's Parlay tab ranks it and the champion is
- * decided. Last week is ranked the same way, on that week's hits alone. Null
- * without a hit this season.
+ * decided. Last week is ranked the same way, on that week's hits alone. A
+ * member who has never hit still has a last week once they miss in it. Null
+ * with neither.
  */
 export function parlayStanding(
   hits: FieldParlay[],
@@ -482,14 +492,16 @@ export function parlayStanding(
   const finish = (field: FieldParlay[]) =>
     placesByYear(field).get(year)?.get(userId)?.finish ?? null;
   const season = finish(hits);
-  if (!season) return null;
+  if (!season && !lastWeek?.played) return null;
 
   const weekHits = hits.filter(hit => hit.weekNumber === lastWeek?.weekNumber);
   const myWeek = weekHits.filter(hit => hit.userId === userId);
   return {
-    rank: season.rank,
-    of: season.fieldSize,
-    total: longestOdds(hits.filter(hit => hit.userId === userId)),
+    rank: season?.rank ?? null,
+    of: season?.fieldSize ?? null,
+    total: season
+      ? longestOdds(hits.filter(hit => hit.userId === userId))
+      : null,
     lastWeek:
       myWeek.length > 0
         ? longestOdds(myWeek)
@@ -590,7 +602,7 @@ export function buildMemberWeek(facts: MemberWeekFacts): {
       ...blank,
       section: 'Games',
       label: game.label,
-      standing: standing ? ordinal(standing.rank) : null,
+      standing: standing?.rank ? ordinal(standing.rank) : null,
       season: standing?.total ?? null,
       lastWeek: standing?.lastWeek ?? null,
       lastWeekInBrackets: standing?.lastWeekInBrackets,

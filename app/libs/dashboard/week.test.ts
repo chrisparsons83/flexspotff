@@ -4,6 +4,7 @@ import {
   buildMemberWeek,
   cupFacts,
   type MemberWeekFacts,
+  parlayIsLast,
   parlayStanding,
   placeAndScore,
   pointsLeague,
@@ -295,14 +296,21 @@ describe('the Parlay Challenge row', () => {
   });
   // Ann has the three longest hits, and Me the fourth.
   const hits = [hit('ann', 10), hit('ann', 9), hit('ann', 8), hit('me', 7)];
-  /** A scored playoff round; none follows the Super Bowl. */
-  const scoredRound = (week: number, picks: number) => ({
+  /** A scored week, as the server reads it. */
+  const scoredWeek = (year: number, week: number, picks: number) => ({
     id: `week-${week}`,
     week,
     isOpen: true,
     isScored: true,
     picks,
-    isLast: week === 22,
+    isLast: parlayIsLast(year, week),
+  });
+
+  it('knows the last week of each season', () => {
+    expect(parlayIsLast(2026, 19)).toBe(false);
+    expect(parlayIsLast(2026, 22)).toBe(true);
+    expect(parlayIsLast(2027, 16)).toBe(false);
+    expect(parlayIsLast(2027, 17)).toBe(true);
   });
 
   it('flags an open week with no parlays, linking to its entry', () => {
@@ -325,11 +333,9 @@ describe('the Parlay Challenge row', () => {
   it('waits on the next playoff round, and on nothing after the last week', () => {
     const entry = (parlay: MemberWeekFacts['parlay']) =>
       buildMemberWeek({ ...nothing, parlay }).rows[0]?.entry;
-    expect(entry(scoredRound(19, 3))).toBe('Not Open Yet');
-    expect(entry(scoredRound(22, 1))).toBeNull();
-    expect(
-      entry({ ...openWeek(2), week: 17, isScored: true, isLast: true }),
-    ).toBeNull();
+    expect(entry(scoredWeek(2026, 19, 3))).toBe('Not Open Yet');
+    expect(entry(scoredWeek(2026, 22, 1))).toBeNull();
+    expect(entry(scoredWeek(2027, 17, 2))).toBeNull();
   });
 
   it('places the member by their finish among members, not by hit rank', () => {
@@ -363,6 +369,30 @@ describe('the Parlay Challenge row', () => {
       lastWeekRank: null,
     });
     expect(lastWeek(false)).toMatchObject({ lastWeek: null });
+  });
+
+  it('says No Hits for a member who has never hit, with no standing yet', () => {
+    const standing = parlayStanding(hits, 'bob', 2026, {
+      weekNumber: 19,
+      played: true,
+    });
+    expect(standing).toEqual({
+      rank: null,
+      of: null,
+      total: null,
+      lastWeek: 'No Hits',
+      lastWeekRank: null,
+    });
+    const [row] = buildMemberWeek({
+      ...nothing,
+      standings: { parlay: standing! },
+    }).rows;
+    expect([row.label, row.standing, row.season, row.lastWeek]).toEqual([
+      'Parlay Challenge',
+      null,
+      null,
+      'No Hits',
+    ]);
   });
 
   it('has no row for a member with no hit, no parlay in and no week to enter', () => {

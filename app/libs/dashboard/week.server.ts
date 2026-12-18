@@ -5,6 +5,7 @@ import {
   type MemberWeekFacts,
   type PickWeek,
   cupFacts,
+  parlayIsLast,
   parlayStanding,
   pointsLeague,
 } from './week';
@@ -185,7 +186,7 @@ async function parlayFacts(
           isOpen: week.isOpen,
           isScored: week.isWeekScored,
           picks,
-          isLast: !parlayWeekRuns(year, week.weekNumber + 1),
+          isLast: parlayIsLast(year, week.weekNumber),
         }
       : null,
     standing: parlayStanding(
