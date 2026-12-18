@@ -1,5 +1,6 @@
 import type { Prisma, User } from '@prisma/client';
 import { prisma } from '~/db.server';
+import type { Bet } from '~/libs/parlay/slip';
 import { sameParlay } from '~/libs/parlay/slip';
 import { namesLookAlike, normalizeName } from '~/utils/names';
 
@@ -78,7 +79,7 @@ const partitionBySlot = <T>(
 type ParlayRow = {
   parlayWeekId: string;
   slot: number;
-  legs: { line: Parameters<typeof sameParlay>[0][number] }[];
+  legs: { line: Bet }[];
 };
 
 /**

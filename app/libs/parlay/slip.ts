@@ -141,7 +141,7 @@ export function saveProblem(
   return slipProblem(legs, now);
 }
 
-type Bet = Parameters<typeof lineKey>[0];
+export type Bet = Parameters<typeof lineKey>[0];
 
 /**
  * The first of a member's other parlays holding exactly these bets, in any
