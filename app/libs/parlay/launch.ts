@@ -38,16 +38,12 @@ export const parlayHasWeek = (week: number): boolean =>
 
 /**
  * Whether this week is played: the game has it, and the season has the board
- * it belongs to. The admin page offers and creates only these weeks.
+ * it belongs to. These are the weeks the admin page offers and creates, and the
+ * weeks the automation opens and scores: the playoffs in 2026, and weeks 1 to
+ * 17 from 2027.
  */
 export const parlayWeekRuns = (year: number, week: number): boolean =>
   parlayHasWeek(week) && parlayBoards(year).includes(phaseOf(week));
-
-/**
- * Whether the weekly automation opens and scores this Parlay Challenge week:
- * every week that is played, the playoffs in 2026 and weeks 1 to 17 from 2027.
- */
-export const parlayAutomationCovers = parlayWeekRuns;
 
 /**
  * How many games each playoff round has. A round is only opened once every

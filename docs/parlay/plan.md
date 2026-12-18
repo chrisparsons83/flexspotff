@@ -284,7 +284,7 @@ matter.
 
 `parlayChallengeOpener` and `parlayChallengeScorer` sit in the `OPENING_GAMES`
 and `SCORING_GAMES` lists of `app/libs/side-games/sync.server.ts`. Which weeks
-they touch is `parlayAutomationCovers` in `app/libs/parlay/launch.ts`:
+they touch is `parlayWeekRuns` in `app/libs/parlay/launch.ts`:
 
 - **2026:** the playoffs only, weeks 19 to 22. The game launches at Wild Card,
   so no 2026 regular-season week is ever created on its own. These are played in
