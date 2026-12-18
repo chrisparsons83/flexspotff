@@ -96,7 +96,7 @@ async function runPostseason(year: number, weeksLater: number) {
       ? scoresAt(rounds[index], new Date())
       : { scores: [] };
   }) as never);
-  const oddsApi = stubPostseasonFetch(rounds, abbreviation =>
+  const oddsApi = stubPostseasonFetch(rounds, year, abbreviation =>
     teamNames.get(abbreviation),
   );
 
