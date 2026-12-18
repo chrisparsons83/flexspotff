@@ -7,7 +7,7 @@ import { cn } from '~/utils';
 
 /** What each board covers, under its name. */
 const SPAN: Record<ParlayPhase, string> = {
-  regular: 'Weeks 1 to 18',
+  regular: 'Weeks 1 to 17',
   playoffs: 'Wild Card to Super Bowl',
 };
 

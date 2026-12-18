@@ -27,25 +27,27 @@ export function parlayBoards(year: number): ParlayPhase[] {
   return boards;
 }
 
-/** Whether the season has the board this week belongs to. */
-export const parlayWeekRuns = (year: number, week: number): boolean =>
-  parlayBoards(year).includes(phaseOf(week));
+/**
+ * Whether the game has this week at all, in any season. The regular season
+ * follows the other side games, weeks 1 to 17 (ADR 0001), so the game has no
+ * week 18. The playoffs, weeks 19 to 22, are this game's alone.
+ */
+export const parlayHasWeek = (week: number): boolean =>
+  (week >= 1 && week <= LAST_AUTOMATED_WEEK) ||
+  (week >= FIRST_POSTSEASON_WEEK && week <= SUPER_BOWL_WEEK);
 
 /**
- * Whether the weekly automation opens and scores this Parlay Challenge week.
- *
- * The regular season follows the other side games, weeks 1 to 17 (ADR 0001;
- * week 18 is left to an admin). The playoffs, weeks 19 to 22, are this game's
- * alone: the other side games stop at week 17. Only weeks of a board the
- * season has.
+ * Whether this week is played: the game has it, and the season has the board
+ * it belongs to. The admin page offers and creates only these weeks.
  */
-export function parlayAutomationCovers(year: number, week: number): boolean {
-  if (!parlayWeekRuns(year, week)) return false;
-  return (
-    (week >= 1 && week <= LAST_AUTOMATED_WEEK) ||
-    (week >= FIRST_POSTSEASON_WEEK && week <= SUPER_BOWL_WEEK)
-  );
-}
+export const parlayWeekRuns = (year: number, week: number): boolean =>
+  parlayHasWeek(week) && parlayBoards(year).includes(phaseOf(week));
+
+/**
+ * Whether the weekly automation opens and scores this Parlay Challenge week:
+ * every week that is played, the playoffs in 2026 and weeks 1 to 17 from 2027.
+ */
+export const parlayAutomationCovers = parlayWeekRuns;
 
 /**
  * How many games each playoff round has. A round is only opened once every

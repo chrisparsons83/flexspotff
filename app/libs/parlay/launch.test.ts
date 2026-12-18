@@ -2,6 +2,7 @@ import {
   PLAYOFF_GAMES,
   parlayAutomationCovers,
   parlayBoards,
+  parlayHasWeek,
   parlayWeekRuns,
 } from './launch';
 import { describe, expect, it } from 'vitest';
@@ -53,8 +54,24 @@ describe('parlayWeekRuns', () => {
   it('knows which weeks belong to a board the season has', () => {
     expect(parlayWeekRuns(2026, 18)).toBe(false);
     expect(parlayWeekRuns(2026, 19)).toBe(true);
-    // Week 18 is an admin's to open, but it is still the regular season.
-    expect(parlayWeekRuns(2027, 18)).toBe(true);
+    expect(parlayWeekRuns(2027, 17)).toBe(true);
+    expect(parlayWeekRuns(2027, 18)).toBe(false);
     expect(parlayWeekRuns(2027, 19)).toBe(false);
+  });
+});
+
+describe('parlayHasWeek', () => {
+  it('has no week 18, in any season', () => {
+    expect(parlayHasWeek(18)).toBe(false);
+  });
+
+  it('has weeks 1 to 17 and the playoffs, and nothing outside them', () => {
+    expect(parlayHasWeek(17)).toBe(true);
+    expect(parlayHasWeek(19)).toBe(true);
+    for (let week = 1; week <= 22; week++) {
+      expect(parlayHasWeek(week)).toBe(week !== 18);
+    }
+    expect(parlayHasWeek(0)).toBe(false);
+    expect(parlayHasWeek(23)).toBe(false);
   });
 });
