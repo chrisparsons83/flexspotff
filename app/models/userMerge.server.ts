@@ -1,5 +1,6 @@
 import type { Prisma, User } from '@prisma/client';
 import { prisma } from '~/db.server';
+import { sameParlay } from '~/libs/parlay/slip';
 import { namesLookAlike, normalizeName } from '~/utils/names';
 
 export type MergeUser = Pick<
@@ -38,28 +39,46 @@ export class MergeGuardError extends Error {}
  * slot the canonical member already occupies. Slots claimed by an earlier row
  * in this same pass count as taken too, so a table with a logical-only
  * uniqueness rule does not get two rows moved into one slot.
+ *
+ * `clashOf` is a second test for tables where a free slot is not enough: it
+ * is given the rows the canonical member holds by then, moved ones included.
  */
 const partitionBySlot = <T>(
   duplicateRows: T[],
   canonicalRows: T[],
   slotOf: (row: T) => string,
   keyOf: (row: T) => string,
+  clashOf?: (row: T, held: T[]) => boolean,
 ) => {
   const taken = new Set(canonicalRows.map(slotOf));
+  const held = [...canonicalRows];
   const movingIds: string[] = [];
   const stayingIds: string[] = [];
+  let slotTaken = false;
+  let clashed = false;
 
   for (const row of duplicateRows) {
     const slot = slotOf(row);
     if (taken.has(slot)) {
+      slotTaken = true;
+      stayingIds.push(keyOf(row));
+    } else if (clashOf?.(row, held)) {
+      clashed = true;
       stayingIds.push(keyOf(row));
     } else {
       taken.add(slot);
+      held.push(row);
       movingIds.push(keyOf(row));
     }
   }
 
-  return { movingIds, stayingIds };
+  return { movingIds, stayingIds, slotTaken, clashed };
+};
+
+type ParlayRow = {
+  parlayWeekId: string;
+  slot: number;
+  legs: { line: Parameters<typeof sameParlay>[0][number] }[];
 };
 
 /**
@@ -70,7 +89,8 @@ const partitionBySlot = <T>(
  * violate a unique constraint or - for the tables marked logical-only, which
  * have no database constraint - silently double-count that person in a
  * standings page. Tables with no `slotOf` can never collide, so all of their
- * rows move.
+ * rows move. A table may add `clashOf` for rows that collide without sharing
+ * a slot, with `clashReason` to say why they stayed.
  */
 const MERGE_TABLES = [
   {
@@ -138,10 +158,35 @@ const MERGE_TABLES = [
   {
     table: 'parlay',
     label: 'Parlay Challenge parlays',
-    select: { parlayWeekId: true, slot: true },
-    slotOf: (row: { parlayWeekId: string; slot: number }) =>
-      `${row.parlayWeekId}:${row.slot}`,
+    select: {
+      parlayWeekId: true,
+      slot: true,
+      legs: {
+        select: {
+          line: {
+            select: {
+              nflGameId: true,
+              market: true,
+              selection: true,
+              playerName: true,
+              point: true,
+            },
+          },
+        },
+      },
+    },
+    slotOf: (row: ParlayRow) => `${row.parlayWeekId}:${row.slot}`,
     stayingReason: 'already has a parlay in that slot',
+    // The save check refuses a second copy of one parlay in a week, so one
+    // winner cannot take several places on the board. A merge must not either.
+    // A parlay with no legs is not a bet on anything, so it matches nothing.
+    clashOf: (row: ParlayRow, held: ParlayRow[]) =>
+      row.legs.length > 0 &&
+      !!sameParlay(
+        row.legs.map(leg => leg.line),
+        held.filter(other => other.parlayWeekId === row.parlayWeekId),
+      ),
+    clashReason: 'already has that parlay that week',
   },
   {
     table: 'qBSelection',
@@ -351,16 +396,30 @@ export async function planUserMerge(
         : Promise.resolve([]),
     ]);
 
-    const keyOf = (row: Record<string, string>) => row[pk];
+    type Row = Record<string, string>;
+    const keyOf = (row: Row) => row[pk];
 
-    const { movingIds, stayingIds } = config.slotOf
+    const { movingIds, stayingIds, slotTaken, clashed } = config.slotOf
       ? partitionBySlot(
           duplicateRows,
           canonicalRows,
-          config.slotOf as unknown as (row: Record<string, string>) => string,
+          config.slotOf as unknown as (row: Row) => string,
           keyOf,
+          'clashOf' in config
+            ? (config.clashOf as unknown as (row: Row, held: Row[]) => boolean)
+            : undefined,
         )
-      : { movingIds: duplicateRows.map(keyOf), stayingIds: [] };
+      : {
+          movingIds: duplicateRows.map(keyOf),
+          stayingIds: [],
+          slotTaken: false,
+          clashed: false,
+        };
+
+    const reasons = [
+      slotTaken && 'stayingReason' in config ? config.stayingReason : null,
+      clashed && 'clashReason' in config ? config.clashReason : null,
+    ].filter(Boolean);
 
     if (!movingIds.length && !stayingIds.length) {
       continue;
@@ -371,11 +430,7 @@ export async function planUserMerge(
       label: config.label,
       movingIds,
       stayingIds,
-      stayingReason: stayingIds.length
-        ? 'stayingReason' in config
-          ? config.stayingReason
-          : undefined
-        : undefined,
+      stayingReason: reasons.length ? reasons.join('; ') : undefined,
       cascaded:
         config.table === 'dFSSurvivorUserYear'
           ? await countDfsCascade(duplicateId, movingIds, stayingIds)

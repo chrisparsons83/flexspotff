@@ -236,6 +236,171 @@ describe('userMerge', () => {
     expect(merged.find(user => user.id === dup.id)?.leftoverCount).toBe(1);
   });
 
+  describe('parlays with the same bets', () => {
+    const KICKOFF = new Date('2027-01-09T18:00:00Z');
+
+    /** Four games with a moneyline each, and a parlay maker. */
+    const board = async () => {
+      const [dup, canon, admin] = await Promise.all([
+        makeUser('Dup'),
+        makeUser('Canon'),
+        makeUser('Admin'),
+      ]);
+      const weeks = await Promise.all(
+        [19, 20].map(weekNumber =>
+          prisma.parlayWeek.create({ data: { year: 2026, weekNumber } }),
+        ),
+      );
+      const games: { id: string }[] = [];
+      for (const n of [1, 2, 3, 4]) {
+        const [home, away] = await Promise.all(
+          ['H', 'A'].map(side =>
+            prisma.nFLTeam.create({
+              data: {
+                sleeperId: `${side}${n}`,
+                name: `${side}${n}`,
+                location: `${side}${n}`,
+                mascot: `${side}${n}`,
+              },
+            }),
+          ),
+        );
+        games.push(
+          await prisma.nFLGame.create({
+            data: {
+              sleeperGameId: `g${n}`,
+              status: 'pre_game',
+              gameStartTime: KICKOFF,
+              year: 2026,
+              week: 19,
+              homeTeamId: home.id,
+              awayTeamId: away.id,
+              homeTeamScore: 0,
+              awayTeamScore: 0,
+            },
+          }),
+        );
+      }
+      const line = (parlayWeekId: string, gameIndex: number, price: number) =>
+        prisma.parlayLine.create({
+          data: {
+            parlayWeekId,
+            nflGameId: games[gameIndex].id,
+            oddsApiEventId: `event-${gameIndex}`,
+            bookmaker: 'draftkings',
+            market: 'h2h',
+            selection: `H${gameIndex + 1}`,
+            priceAmerican: price,
+            group: `${gameIndex}-h2h`,
+            groupLabel: 'Moneyline',
+            label: `H${gameIndex + 1}`,
+          },
+        });
+      const makeParlay = async (
+        userId: string,
+        weekIndex: number,
+        slot: number,
+        gameIndexes: number[],
+        price = -110,
+      ) => {
+        const lines = [];
+        for (const g of gameIndexes)
+          lines.push(await line(weeks[weekIndex].id, g, price));
+        return prisma.parlay.create({
+          data: {
+            userId,
+            parlayWeekId: weeks[weekIndex].id,
+            slot,
+            decimalOdds: 7,
+            locksAt: KICKOFF,
+            legs: { create: lines.map(l => ({ lineId: l.id })) },
+          },
+        });
+      };
+      return { dup, canon, admin, makeParlay };
+    };
+
+    it('leaves a parlay the kept account already has that week behind', async () => {
+      const { dup, canon, admin, makeParlay } = await board();
+      await makeParlay(canon.id, 0, 1, [0, 1, 2]);
+      // Same bets in another order, at another price, in a free slot.
+      const copy = await makeParlay(dup.id, 0, 2, [2, 0, 1], 120);
+
+      const plan = await mergeUsers(dup.id, canon.id, admin.id);
+
+      expect(plan.tables.find(t => t.table === 'parlay')).toMatchObject({
+        movingIds: [],
+        stayingIds: [copy.id],
+        stayingReason: 'already has that parlay that week',
+      });
+      expect(await prisma.parlay.count({ where: { userId: canon.id } })).toBe(
+        1,
+      );
+
+      const merged = await getMergedUsersWithLeftovers();
+      expect(merged.find(user => user.id === dup.id)?.leftoverCount).toBe(1);
+    });
+
+    it('still moves a different parlay into a free slot', async () => {
+      const { dup, canon, admin, makeParlay } = await board();
+      await makeParlay(canon.id, 0, 1, [0, 1, 2]);
+      // Two legs shared, one changed: the save check allows it, so does this.
+      const other = await makeParlay(dup.id, 0, 2, [0, 1, 3]);
+
+      const plan = await mergeUsers(dup.id, canon.id, admin.id);
+
+      expect(plan.tables.find(t => t.table === 'parlay')).toMatchObject({
+        movingIds: [other.id],
+        stayingIds: [],
+      });
+    });
+
+    it('still moves the same parlay from another week', async () => {
+      const { dup, canon, admin, makeParlay } = await board();
+      await makeParlay(canon.id, 0, 1, [0, 1, 2]);
+      const nextWeek = await makeParlay(dup.id, 1, 1, [0, 1, 2]);
+
+      const plan = await mergeUsers(dup.id, canon.id, admin.id);
+
+      expect(plan.tables.find(t => t.table === 'parlay')).toMatchObject({
+        movingIds: [nextWeek.id],
+        stayingIds: [],
+      });
+    });
+
+    it('moves only one of two copies an earlier merge left on the duplicate', async () => {
+      const { dup, canon, admin, makeParlay } = await board();
+      const first = await makeParlay(dup.id, 0, 1, [0, 1, 2]);
+      const second = await makeParlay(dup.id, 0, 2, [0, 1, 2]);
+
+      const plan = await mergeUsers(dup.id, canon.id, admin.id);
+
+      // Rows come back unordered, so either copy may be the one that moves.
+      const parlays = plan.tables.find(t => t.table === 'parlay');
+      expect(parlays?.movingIds).toHaveLength(1);
+      expect(
+        [...(parlays?.movingIds ?? []), ...(parlays?.stayingIds ?? [])].sort(),
+      ).toEqual([first.id, second.id].sort());
+      expect(parlays?.stayingReason).toBe('already has that parlay that week');
+      expect(await prisma.parlay.count({ where: { userId: canon.id } })).toBe(
+        1,
+      );
+    });
+
+    it('gives both reasons when parlays stay for each', async () => {
+      const { dup, canon, makeParlay } = await board();
+      await makeParlay(canon.id, 0, 1, [0, 1, 2]);
+      await makeParlay(dup.id, 0, 1, [0, 1, 3]);
+      await makeParlay(dup.id, 0, 2, [0, 1, 2]);
+
+      const plan = await planUserMerge(dup.id, canon.id);
+
+      expect(plan.tables.find(t => t.table === 'parlay')?.stayingReason).toBe(
+        'already has a parlay in that slot; already has that parlay that week',
+      );
+    });
+  });
+
   it('moves DFS Survivor weeks and entries by database cascade', async () => {
     const [dup, canon, admin] = await Promise.all([
       makeUser('Dup'),
