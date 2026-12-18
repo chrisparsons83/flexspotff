@@ -87,6 +87,34 @@ Rules, History, under `/games/parlay-challenge`.
 Postseason weeks are named, not numbered, on the page: Wild Card, Divisional,
 Conference, Super Bowl.
 
+### Profile
+
+Members who have a graded parlay get a **Parlay** tab on their profile
+(`/u/:handle/parlay`): their longest hit, their hit rate against the field's,
+the average odds of their parlays and legs, their leg record, a row per season,
+legs won by bet type, the players and teams they back most, and their parlays as
+cards. Only graded parlays count, so an open week shows nowhere, and only weeks
+the season has (`parlayWeekRuns`). Every season reads the same, whichever board
+it was played on.
+
+The standings rank hits, so a season gives a member two places, both from
+`memberPlaces` over `hitLeaderboard`:
+
+- **Finish**: their place among the members who hit, ranked by their best hits.
+  Members whose best hits share a rank share a finish. It decides the champion,
+  titles and top 3s.
+- **Hit rank**: their best hit's row on the standings page, out of every hit. It
+  is shown, and decides nothing.
+
+A member whose best hit is the 4th longest, behind three by one other member,
+finishes 2nd with a hit rank of 4th.
+
+The one badge is **Parlay Challenge Champion** (`parlay-champion`, 🎰): rank 1
+once a season is over, one star per season, shared by hits level on every
+tiebreaker. A season is over when every open week is scored and its last board
+has played its last week, week 17 or the Super Bowl (`parlaySeasonOver`). The
+season state is not used, as it ignores the postseason.
+
 ### Visuals
 
 The pieces are built as components with Storybook stories under **Games / Parlay

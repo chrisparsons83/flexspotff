@@ -5,9 +5,14 @@
  * repeats it.
  */
 import { type Fill, FILLS, positionFill } from './fills';
-import { Popover, PopoverContent, PopoverTrigger } from './popover';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  useHoverPopover,
+} from './popover';
 import { FOCUS_RING } from './styles';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { cn } from '~/utils';
 
 const TRACK = 'relative h-2 bg-secondary';
@@ -320,28 +325,23 @@ export type Tally = {
  * since a hover alone never reaches a phone.
  */
 function CountWithNames({ count, who }: { count: number; who: string[] }) {
-  const [open, setOpen] = useState(false);
-  const hover = (next: boolean) => (event: React.PointerEvent) => {
-    if (event.pointerType === 'mouse') setOpen(next);
-  };
+  const { open, onOpenChange, hover } = useHoverPopover();
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         className={cn(
           'justify-self-end font-semibold tabular-nums underline decoration-dotted underline-offset-4',
           FOCUS_RING,
         )}
-        onPointerEnter={hover(true)}
-        onPointerLeave={hover(false)}
+        {...hover}
       >
         {count}
       </PopoverTrigger>
       <PopoverContent
         align='end'
         className='w-56 px-3 py-2 text-sm'
-        onPointerEnter={hover(true)}
-        onPointerLeave={hover(false)}
+        {...hover}
         onOpenAutoFocus={event => event.preventDefault()}
       >
         <ul className='grid gap-1'>

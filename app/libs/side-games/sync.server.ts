@@ -21,9 +21,9 @@ import { PLAYOFF_GAMES, parlayBoards } from '~/libs/parlay/launch';
 import { syncNflGameWeek } from '~/libs/syncs.server';
 import { getCurrentNflWeek, getWeekNflGames } from '~/models/nflgame.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { LAST_AUTOMATED_WEEK } from '~/utils/helpers';
 import {
   FIRST_POSTSEASON_WEEK,
+  LAST_AUTOMATED_WEEK,
   LAST_REGULAR_SEASON_WEEK,
   SUPER_BOWL_WEEK,
 } from '~/utils/nfl-weeks';

@@ -1,6 +1,9 @@
 import { type ParlayPhase, phaseOf } from './standings';
-import { LAST_AUTOMATED_WEEK } from '~/utils/helpers';
-import { FIRST_POSTSEASON_WEEK, SUPER_BOWL_WEEK } from '~/utils/nfl-weeks';
+import {
+  FIRST_POSTSEASON_WEEK,
+  LAST_AUTOMATED_WEEK,
+  SUPER_BOWL_WEEK,
+} from '~/utils/nfl-weeks';
 
 /**
  * The seasons whose playoffs are played. The game launched with the 2026

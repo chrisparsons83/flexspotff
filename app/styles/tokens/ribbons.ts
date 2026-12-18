@@ -77,4 +77,5 @@ export const RIBBONS: Record<string, Ribbon> = {
   'bestBall-champion': ribbon('🤖', '#2dd4bf', '#5eead4', '#042f2e'),
   'survivor-champion': ribbon('🏝️', '#fde047', '#fef08a', '#422006'),
   'fSquared-champion': ribbon('🧮', '#e879f9', '#f0abfc', '#4a044e'),
+  'parlay-champion': ribbon('🎰', '#fb923c', '#fdba74', '#431407'),
 };

@@ -1,3 +1,9 @@
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  useHoverPopover,
+} from './popover';
 import { FOCUS_RING, LABEL } from './styles';
 import {
   ArrowDownIcon,
@@ -87,6 +93,11 @@ type Props = {
    */
   sortKeys?: Partial<Record<number, string>>;
   sort?: TableSort;
+  /**
+   * What a column means, by index, where its header cannot say it all. It
+   * opens from the header on a hover or a tap, underlined with dots to say so.
+   */
+  headerHints?: Partial<Record<number, string>>;
   /** A totals row, set apart from the body and pinned to the bottom. */
   footer?: ReactNode;
   /**
@@ -187,6 +198,7 @@ export function Table({
   stickyHeader = false,
   sortKeys = {},
   sort,
+  headerHints = {},
   footer,
   primaryColumns,
   mobileCards,
@@ -275,6 +287,8 @@ export function Table({
                       >
                         {header}
                       </SortButton>
+                    ) : headerHints[index] ? (
+                      <HeaderHint label={header} hint={headerHints[index]!} />
                     ) : (
                       header
                     )}
@@ -294,6 +308,36 @@ export function Table({
       </div>
       {mobileCards && <div className='not-prose lg:hidden'>{mobileCards}</div>}
     </>
+  );
+}
+
+/**
+ * A header with what its column means, on a hover with a mouse or on a tap,
+ * since a hover alone never reaches a phone.
+ */
+function HeaderHint({ label, hint }: { label: string; hint: string }) {
+  const { open, onOpenChange, hover } = useHoverPopover();
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger
+        className={cn(
+          'cursor-help font-semibold underline decoration-dotted underline-offset-4',
+          FOCUS_RING,
+        )}
+        {...hover}
+      >
+        {label}
+      </PopoverTrigger>
+      <PopoverContent
+        className='grid w-64 gap-1 whitespace-normal text-sm font-normal'
+        {...hover}
+        onOpenAutoFocus={event => event.preventDefault()}
+      >
+        <p className='m-0 font-semibold text-foreground'>{label}</p>
+        <p className='m-0 text-muted-foreground'>{hint}</p>
+      </PopoverContent>
+    </Popover>
   );
 }
 

@@ -46,6 +46,18 @@ prop (for the bet itself)
 **Hit** (of a parlay): Every leg won, or pushed or voided with at least one won.
 _Avoid_: cashed, won, winner
 
+**Near miss** (of a parlay): A missed parlay with exactly one lost leg, every
+other leg won, pushed or voided.
+
+**Clean sweep**: A week in which all three of a member's parlays hit. Super Bowl
+week allows one parlay, so it cannot be one.
+
+**Finish** (in the Parlay Challenge): A member's place in a season among the
+members who hit, ranked by each member's longest hit. It decides the champion.
+
+**Hit rank**: Where a member's longest hit in a season sits among every hit that
+season, as the standings list them. _Avoid_: finish, standing
+
 **Kickoff**: The moment an NFL game starts, when picks on that game lock.
 _Avoid_: game start, game time, launch
 

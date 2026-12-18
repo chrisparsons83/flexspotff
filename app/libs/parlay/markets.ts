@@ -19,6 +19,18 @@ export type MarketCategory =
   | 'defense'
   | 'kicking';
 
+/** What each category is called, on the entry page and the profile. */
+export const CATEGORY_LABEL: Record<MarketCategory, string> = {
+  game: 'Game Lines',
+  touchdowns: 'Touchdowns',
+  passing: 'Passing',
+  rushing: 'Rushing',
+  receiving: 'Receiving',
+  scrimmage: 'Rush + Rec',
+  defense: 'Defense',
+  kicking: 'Kicking',
+};
+
 /**
  * How a market's outcomes come back:
  * - `sides`: two sides of one line (a spread, an over and under)

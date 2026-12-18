@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { LAST_AUTOMATED_WEEK } from '~/utils/helpers';
+import { LAST_AUTOMATED_WEEK } from '~/utils/nfl-weeks';
 
 const EASTERN = 'America/New_York';
 

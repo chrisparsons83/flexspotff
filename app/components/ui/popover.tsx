@@ -5,7 +5,8 @@ import { cn } from '~/utils';
 
 /**
  * Opens on a click, so it works on a phone. For content the trigger owns,
- * like a picker; never for explaining a label, which belongs on the page.
+ * like a picker, or what a short label stands for (`useHoverPopover`); never
+ * for a sentence the reader needs, which belongs on the page.
  */
 const Popover = PopoverPrimitive.Root;
 
@@ -29,4 +30,27 @@ const PopoverContent = React.forwardRef<
 ));
 PopoverContent.displayName = PopoverPrimitive.Content.displayName;
 
-export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor };
+/**
+ * Opens a popover on a hover with a mouse as well as on a tap, since a hover
+ * alone never reaches a phone. Spread `hover` on the trigger and the content,
+ * so moving from one to the other keeps it open.
+ */
+function useHoverPopover() {
+  const [open, setOpen] = React.useState(false);
+  const to = (next: boolean) => (event: React.PointerEvent) => {
+    if (event.pointerType === 'mouse') setOpen(next);
+  };
+  return {
+    open,
+    onOpenChange: setOpen,
+    hover: { onPointerEnter: to(true), onPointerLeave: to(false) },
+  };
+}
+
+export {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  PopoverAnchor,
+  useHoverPopover,
+};

@@ -96,6 +96,25 @@ export const Default: Story = {
   ),
 };
 
+/**
+ * A short header with what it stands for, on a hover with a mouse or a tap.
+ * Only for a column a reader could misread, never for every header.
+ */
+export const HeaderHints: Story = {
+  render: () => (
+    <Table
+      headers={HEADERS}
+      numericColumns={[1, 2, 3, 4]}
+      headerHints={{
+        2: 'Points for: every point the team scored.',
+        3: 'Points against: every point scored on the team.',
+      }}
+    >
+      {TEAMS.map(team => row(team))}
+    </Table>
+  ),
+};
+
 /** Press a header to sort by it; press it again to turn the order over. */
 export const Sortable: Story = {
   render: function Render() {

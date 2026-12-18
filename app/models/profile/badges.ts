@@ -166,6 +166,10 @@ export const SIDE_GAME_BADGES = {
     label: 'F² Champion',
     fill: 'medal-silver',
   },
+  parlay: {
+    label: 'Parlay Challenge Champion',
+    fill: 'medal-silver',
+  },
 } as const;
 
 export type SideGameKey = keyof typeof SIDE_GAME_BADGES;
