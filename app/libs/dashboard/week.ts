@@ -9,12 +9,15 @@
  */
 import type { ProjectedScore } from '~/libs/dfs-survivor/projection';
 import { pts } from '~/libs/guillotine/display';
+import { parlayWeekRuns } from '~/libs/parlay/launch';
+import { decimalToAmerican, formatAmerican } from '~/libs/parlay/odds';
 import {
   CUP_ROUNDS,
   type CupRound,
   ROUND_LABEL,
   isCupRound,
 } from '~/models/profile/cupProfile';
+import { type FieldParlay, placesByYear } from '~/models/profile/parlayProfile';
 import { LAST_FANTASY_WEEK } from '~/utils/constants';
 import { assignCompetitionRanks } from '~/utils/rank';
 
@@ -57,15 +60,21 @@ export type PickWeek = {
   isScored: boolean;
   /** How many picks the member has in. */
   picks: number;
+  /** No week follows this one. When unset, that is the last fantasy week. */
+  isLast?: boolean;
 };
 
 /** Where the member stands in one game this season. */
 export type GameStanding = {
-  rank: number;
+  /**
+   * Null with `of` and `total` when they have a last week but no place this
+   * season yet, as a Parlay Challenge member who has never hit.
+   */
+  rank: number | null;
   /** How many are ranked. */
-  of: number;
+  of: number | null;
   /** The season total, formatted. */
-  total: string;
+  total: string | null;
   /** Their result in the game's newest scored week, without the week. */
   lastWeek: string | null;
   /** That result as it reads inside brackets, if that differs. */
@@ -74,7 +83,7 @@ export type GameStanding = {
   lastWeekRank: number | null;
 };
 
-type PickGame = 'qbStreaming' | 'spreadPool' | 'locks';
+type PickGame = 'qbStreaming' | 'spreadPool' | 'locks' | 'parlay';
 
 export type StandingGame = PickGame | 'dfsSurvivor' | 'fSquared';
 
@@ -135,6 +144,8 @@ export type MemberWeekFacts = {
   qbStreaming: PickWeek | null;
   spreadPool: PickWeek | null;
   locks: PickWeek | null;
+  /** Picks are the member's parlays in the week. */
+  parlay: PickWeek | null;
   dfsSurvivor: {
     week: number;
     entries: number;
@@ -382,7 +393,9 @@ type GameWeek = {
 const pickEntry = (week: PickWeek | null): DashboardRow['entry'] => {
   if (!week) return null;
   if (week.isScored) {
-    return week.week < LAST_FANTASY_WEEK ? 'Not Open Yet' : null;
+    return week.isLast ?? week.week >= LAST_FANTASY_WEEK
+      ? null
+      : 'Not Open Yet';
   }
   if (week.picks > 0) return 'Entered';
   return week.isOpen ? null : 'Not Open Yet';
@@ -415,6 +428,7 @@ const GAMES: {
   pickGame('qbStreaming', 'QB Streaming', '/games/qb-streaming'),
   pickGame('spreadPool', 'Spread Pool', '/games/spread-pool'),
   pickGame('locks', 'Locks Challenge', '/games/locks-challenge'),
+  pickGame('parlay', 'Parlay Challenge', '/games/parlay-challenge'),
   {
     key: 'dfsSurvivor',
     label: 'DFS Survivor',
@@ -449,6 +463,54 @@ const GAMES: {
     }),
   },
 ];
+
+/** No Parlay Challenge week follows this one. */
+export const parlayIsLast = (year: number, week: number) =>
+  !parlayWeekRuns(year, week + 1);
+
+/** The longest of these hits, as its American odds read: "+1,250". */
+const longestOdds = (hits: FieldParlay[]) =>
+  formatAmerican(
+    decimalToAmerican(Math.max(...hits.map(hit => hit.decimalOdds))),
+  );
+
+/**
+ * Where the member stands in the Parlay Challenge, from the season's hits. The
+ * standings rank hits, but the place here is the member's finish among the
+ * members who hit, as the profile's Parlay tab ranks it and the champion is
+ * decided. Last week is ranked the same way, on that week's hits alone. A
+ * member who has never hit still has a last week once they miss in it. Null
+ * with neither.
+ */
+export function parlayStanding(
+  hits: FieldParlay[],
+  userId: string,
+  year: number,
+  /** The newest scored week, and whether the member had a graded parlay in it. */
+  lastWeek: { weekNumber: number; played: boolean } | null,
+): GameStanding | null {
+  const finish = (field: FieldParlay[]) =>
+    placesByYear(field).get(year)?.get(userId)?.finish ?? null;
+  const season = finish(hits);
+  if (!season && !lastWeek?.played) return null;
+
+  const weekHits = hits.filter(hit => hit.weekNumber === lastWeek?.weekNumber);
+  const myWeek = weekHits.filter(hit => hit.userId === userId);
+  return {
+    rank: season?.rank ?? null,
+    of: season?.fieldSize ?? null,
+    total: season
+      ? longestOdds(hits.filter(hit => hit.userId === userId))
+      : null,
+    lastWeek:
+      myWeek.length > 0
+        ? longestOdds(myWeek)
+        : lastWeek?.played
+        ? 'No Hits'
+        : null,
+    lastWeekRank: finish(weekHits)?.rank ?? null,
+  };
+}
 
 export function buildMemberWeek(facts: MemberWeekFacts): {
   rows: DashboardRow[];
@@ -540,7 +602,7 @@ export function buildMemberWeek(facts: MemberWeekFacts): {
       ...blank,
       section: 'Games',
       label: game.label,
-      standing: standing ? ordinal(standing.rank) : null,
+      standing: standing?.rank ? ordinal(standing.rank) : null,
       season: standing?.total ?? null,
       lastWeek: standing?.lastWeek ?? null,
       lastWeekInBrackets: standing?.lastWeekInBrackets,

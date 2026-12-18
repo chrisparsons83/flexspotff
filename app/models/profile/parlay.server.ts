@@ -39,7 +39,7 @@ export type ParlayLogEntry = {
  * The graded parlays in these seasons, legs only counted. Weeks a season does
  * not have are left out, as the standings leave them out.
  */
-async function getFieldParlays(
+export async function getFieldParlays(
   years: number[],
   result: typeof GRADED | 'WON' = GRADED,
 ): Promise<FieldParlay[]> {

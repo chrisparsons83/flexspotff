@@ -115,6 +115,17 @@ tiebreaker. A season is over when every open week is scored and its last board
 has played its last week, week 17 or the Super Bowl (`parlaySeasonOver`). The
 season state is not used, as it ignores the postseason.
 
+### Dashboard
+
+The dashboard's Games section, and the member's panel on the Games page, get a
+Parlay Challenge row as the other weekly games do. This Week's Entry links to
+the open week until the member has a parlay in it, and reads Not Open Yet
+between weeks unless no week follows (`parlayWeekRuns`). Season Standing is the
+member's **finish** with their longest hit, "2nd (+1,250)", from the same hits
+the profile ranks. Last Week ranks the newest scored week's hits alone the same
+way, or reads No Hits when every parlay they had in it missed, even before their
+first hit.
+
 ### Visuals
 
 The pieces are built as components with Storybook stories under **Games / Parlay

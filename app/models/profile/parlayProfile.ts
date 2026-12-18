@@ -243,7 +243,7 @@ function totals(parlays: MemberParlay[]): ParlayTotals {
 }
 
 /** Every member's places in each season, ranked once per season. */
-function placesByYear(field: FieldParlay[]) {
+export function placesByYear(field: FieldParlay[]) {
   const hits = field.filter(parlay => parlay.result === 'WON');
   const years = [...new Set(hits.map(hit => hit.year))];
   return new Map(
