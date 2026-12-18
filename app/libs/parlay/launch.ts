@@ -1,43 +1,46 @@
-import type { ParlayPhase } from './standings';
+import { type ParlayPhase, phaseOf } from './standings';
 import { LAST_AUTOMATED_WEEK } from '~/utils/helpers';
-import {
-  FIRST_POSTSEASON_WEEK,
-  LAST_REGULAR_SEASON_WEEK,
-  SUPER_BOWL_WEEK,
-} from '~/utils/nfl-weeks';
+import { FIRST_POSTSEASON_WEEK, SUPER_BOWL_WEEK } from '~/utils/nfl-weeks';
 
 /**
- * The game launches with the 2026 playoffs. Before then nothing may open on
- * its own: an automated 2026 week 16 or 17 would start the game early and
+ * The seasons whose playoffs are played. The game launched with the 2026
+ * playoffs and has run for the regular season alone since. To bring the
+ * playoffs back for a season, add its year here: nothing else decides it.
+ *
+ * Years here are the season's, not the calendar's: the 2026 season's playoffs
+ * are played in January and February 2027.
+ */
+const PLAYOFF_SEASONS = [2026];
+
+/**
+ * The first season whose regular season is played. Nothing may open on its own
+ * before then: an automated 2026 week 16 or 17 would start the game early and
  * spend a couple of hundred Odds API credits a week.
  */
-export const PARLAY_LAUNCH = { year: 2026, week: FIRST_POSTSEASON_WEEK };
+const FIRST_REGULAR_SEASON = 2027;
 
-/** Whether the game had launched by this week, so the week can be played. */
-export const parlayHasLaunched = (year: number, week: number): boolean =>
-  year > PARLAY_LAUNCH.year ||
-  (year === PARLAY_LAUNCH.year && week >= PARLAY_LAUNCH.week);
-
-/**
- * The boards a season has: those with a week from the launch on. The season
- * the game launched in has only the playoffs, and earlier ones have none.
- */
+/** The boards a season has, in the order they are played. */
 export function parlayBoards(year: number): ParlayPhase[] {
   const boards: ParlayPhase[] = [];
-  if (parlayHasLaunched(year, LAST_REGULAR_SEASON_WEEK)) boards.push('regular');
-  if (parlayHasLaunched(year, SUPER_BOWL_WEEK)) boards.push('playoffs');
+  if (year >= FIRST_REGULAR_SEASON) boards.push('regular');
+  if (PLAYOFF_SEASONS.includes(year)) boards.push('playoffs');
   return boards;
 }
+
+/** Whether the season has the board this week belongs to. */
+export const parlayWeekRuns = (year: number, week: number): boolean =>
+  parlayBoards(year).includes(phaseOf(week));
 
 /**
  * Whether the weekly automation opens and scores this Parlay Challenge week.
  *
  * The regular season follows the other side games, weeks 1 to 17 (ADR 0001;
  * week 18 is left to an admin). The playoffs, weeks 19 to 22, are this game's
- * alone: the other side games stop at week 17. Nothing before the launch week.
+ * alone: the other side games stop at week 17. Only weeks of a board the
+ * season has.
  */
 export function parlayAutomationCovers(year: number, week: number): boolean {
-  if (!parlayHasLaunched(year, week)) return false;
+  if (!parlayWeekRuns(year, week)) return false;
   return (
     (week >= 1 && week <= LAST_AUTOMATED_WEEK) ||
     (week >= FIRST_POSTSEASON_WEEK && week <= SUPER_BOWL_WEEK)

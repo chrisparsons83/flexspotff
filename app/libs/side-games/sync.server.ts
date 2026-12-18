@@ -17,7 +17,7 @@ import type {
 } from './types';
 import { scoringCandidateWeeks } from './weeks';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
-import { PLAYOFF_GAMES } from '~/libs/parlay/launch';
+import { PLAYOFF_GAMES, parlayBoards } from '~/libs/parlay/launch';
 import { syncNflGameWeek } from '~/libs/syncs.server';
 import { getCurrentNflWeek, getWeekNflGames } from '~/models/nflgame.server';
 import { getCurrentSeason } from '~/models/season.server';
@@ -127,6 +127,7 @@ async function scoreDueWeeks(
  * playoffs the current week stays on 18, so every round is a candidate then;
  * the scorer skips a round that does not exist, is not open, or is scored, and
  * waits on one still in play. Scoring reads Sleeper only, never the Odds API.
+ * A season without playoffs has nothing to score.
  */
 async function scorePlayoffWeeks(
   year: number,
@@ -134,6 +135,7 @@ async function scorePlayoffWeeks(
   report: SideGameSyncReport,
 ) {
   if (currentWeek !== LAST_REGULAR_SEASON_WEEK) return;
+  if (!parlayBoards(year).includes('playoffs')) return;
   const weeks = Object.keys(PLAYOFF_GAMES).map(Number).reverse();
   await scoreDueWeeks(year, weeks, report, [parlayChallengeScorer]);
 }
@@ -143,8 +145,8 @@ async function scorePlayoffWeeks(
  * week just finished before opening the next one.
  *
  * Only the coming NFL week is considered. Weeks 1-17 go to every opener;
- * past week 17 only the Parlay Challenge opens, in the playoffs (see
- * `openPlayoffWeek`). The stored
+ * past week 17 only the Parlay Challenge opens, in the playoffs of a season
+ * that has them (see `openPlayoffWeek`). The stored
  * schedule decides which week that is: normally `getCurrentNflWeek` already
  * points at the next week, but on the Tuesday morning before its games have
  * been stored it still points at the finished week, and every one of those
@@ -195,7 +197,8 @@ async function openDueWeeks(
  * matchups as "TBD" until the round before is over, and those are never
  * stored. So does a round Sleeper lists only part of; if it is still short by
  * the Wednesday morning after the round before, one admin alert goes out.
- * None of this calls the Odds API; the opener decides that.
+ * None of this calls the Odds API; the opener decides that. In a season without
+ * playoffs no round is even synced, since no other game uses them.
  */
 async function openPlayoffWeek(
   year: number,
@@ -203,6 +206,8 @@ async function openPlayoffWeek(
   now: Date,
   report: SideGameSyncReport,
 ) {
+  if (!parlayBoards(year).includes('playoffs')) return;
+
   for (
     let week = Math.max(fromWeek, FIRST_POSTSEASON_WEEK);
     week <= SUPER_BOWL_WEEK;

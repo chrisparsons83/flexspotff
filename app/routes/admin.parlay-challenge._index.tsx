@@ -11,8 +11,8 @@ import { Field } from '~/components/ui/field';
 import { NativeSelect } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
-import { PARLAY_LAUNCH, parlayHasLaunched } from '~/libs/parlay/launch';
-import { weekLabel } from '~/libs/parlay/standings';
+import { parlayWeekRuns } from '~/libs/parlay/launch';
+import { PHASE_LABEL, phaseOf, weekLabel } from '~/libs/parlay/standings';
 import {
   creditsMessage,
   fetchParlayLinesResult,
@@ -53,7 +53,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       throw new Error('No active season currently');
     }
 
-    // Any week from the launch on can be made.
+    // Any week of a board the season has can be made.
     const newWeek = Number(formData.get('newWeekNumber'));
     if (
       !Number.isInteger(newWeek) ||
@@ -62,11 +62,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     ) {
       return typedjson({ message: 'Pick a week from 1 to the Super Bowl.' });
     }
-    if (!parlayHasLaunched(currentSeason.year, newWeek)) {
+    if (!parlayWeekRuns(currentSeason.year, newWeek)) {
       return typedjson({
-        message: `The game starts at the ${PARLAY_LAUNCH.year} ${weekLabel(
-          PARLAY_LAUNCH.week,
-        )}, so ${weekLabel(newWeek)} cannot be created.`,
+        message: `The ${
+          currentSeason.year
+        } Parlay Challenge has no ${PHASE_LABEL[
+          phaseOf(newWeek)
+        ].toLowerCase()}, so ${weekLabel(newWeek)} cannot be created.`,
       });
     }
     if (await getParlayWeekByYearAndWeek(currentSeason.year, newWeek)) {
@@ -223,14 +225,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   ]);
   const made = new Set(parlayWeeks.map(week => week.weekNumber));
 
-  // Weeks from the launch on, not made yet, that still have a game to bet on.
+  // The season's weeks, not made yet, that still have a game to bet on.
   // The pick starts on the next after the newest, or the first still to play.
   const newWeeks = Array.from(
     { length: SUPER_BOWL_WEEK },
     (_, i) => i + 1,
   ).filter(
     week =>
-      parlayHasLaunched(currentSeason.year, week) &&
+      parlayWeekRuns(currentSeason.year, week) &&
       !made.has(week) &&
       !kickedOff.has(week),
   );
