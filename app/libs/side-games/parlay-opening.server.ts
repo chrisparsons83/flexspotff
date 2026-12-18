@@ -7,7 +7,7 @@ import type { SideGameOpener, SideGameOpenOutcome } from './types';
 import { automationLeavesWeekAlone, sideGameWeekIsDue } from './weeks';
 import { DateTime } from 'luxon';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
-import { PLAYOFF_GAMES, parlayAutomationCovers } from '~/libs/parlay/launch';
+import { PLAYOFF_GAMES, parlayWeekRuns } from '~/libs/parlay/launch';
 import { getWeekNflGames } from '~/models/nflgame.server';
 import type { ParlayWeek } from '~/models/parlayweek.server';
 import {
@@ -28,7 +28,7 @@ const MAX_OPEN_ATTEMPTS = 4;
 
 /**
  * The Parlay Challenge half of the opening phase, for the weeks
- * `parlayAutomationCovers`: the playoffs in 2026, and weeks 1 to 17 from 2027.
+ * `parlayWeekRuns`: the playoffs in 2026, and weeks 1 to 17 from 2027.
  *
  * It opens at 8am Eastern on the Tuesday before the week's first kickoff, like
  * the Spread Pool, once DraftKings has game lines on every game still to play.
@@ -51,7 +51,7 @@ export const parlayChallengeOpener: SideGameOpener = {
   game: 'Parlay Challenge',
   async openWeek(year, week, firstGameStart, now) {
     // A board the season lacks, or a week past 17: no odds call, no row.
-    if (!parlayAutomationCovers(year, week)) return { status: 'skipped' };
+    if (!parlayWeekRuns(year, week)) return { status: 'skipped' };
     if (!sideGameWeekIsDue(week, firstGameStart, now, true)) {
       return { status: 'skipped' };
     }
@@ -190,7 +190,7 @@ export async function alertIncompleteBracket(
   if (roundGames === undefined || storedGames >= roundGames) {
     return { status: 'skipped' };
   }
-  if (!parlayAutomationCovers(year, week)) return { status: 'skipped' };
+  if (!parlayWeekRuns(year, week)) return { status: 'skipped' };
 
   const previous = await getWeekNflGames(year, week - 1);
   if (previous.length === 0) return { status: 'skipped' };

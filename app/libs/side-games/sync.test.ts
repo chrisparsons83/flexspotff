@@ -39,8 +39,8 @@ vi.mock('~/libs/parlay/launch', async () => {
   const actual = await vi.importActual<typeof launch>('~/libs/parlay/launch');
   return {
     ...actual,
-    parlayAutomationCovers: (year: number, week: number) =>
-      actual.parlayAutomationCovers(week > 18 ? year : year + 1, week),
+    parlayWeekRuns: (year: number, week: number) =>
+      actual.parlayWeekRuns(week > 18 ? year : year + 1, week),
   };
 });
 vi.mock('~/libs/dfs-survivor/player-week-scores.server');

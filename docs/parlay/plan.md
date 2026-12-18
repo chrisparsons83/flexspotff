@@ -284,15 +284,16 @@ matter.
 
 `parlayChallengeOpener` and `parlayChallengeScorer` sit in the `OPENING_GAMES`
 and `SCORING_GAMES` lists of `app/libs/side-games/sync.server.ts`. Which weeks
-they touch is `parlayAutomationCovers` in `app/libs/parlay/launch.ts`:
+they touch is `parlayWeekRuns` in `app/libs/parlay/launch.ts`:
 
 - **2026:** the playoffs only, weeks 19 to 22. The game launches at Wild Card,
   so no 2026 regular-season week is ever created on its own. These are played in
   January and February 2027, but the year is the season's, so the 2026 season
   must stay the current one until the Super Bowl is scored.
-- **From 2027:** weeks 1 to 17, as the other side games. Week 18 is left to an
-  admin, as it is for every side game (ADR 0001). There are no playoffs, so no
-  later round is synced, opened or scored, and none can be created by hand.
+- **From 2027:** weeks 1 to 17, as the other side games (ADR 0001). The game has
+  no week 18 (`parlayHasWeek`), so the admin page neither offers nor creates
+  one. There are no playoffs, so no later round is synced, opened or scored, and
+  none can be created by hand.
 
 - **Opening** at 8am Eastern on the Tuesday before the first kickoff, with game
   lines and props. The week is written as a closed, automation-owned week, and

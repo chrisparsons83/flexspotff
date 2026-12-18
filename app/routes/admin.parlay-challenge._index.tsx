@@ -11,7 +11,7 @@ import { Field } from '~/components/ui/field';
 import { NativeSelect } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
-import { parlayWeekRuns } from '~/libs/parlay/launch';
+import { parlayHasWeek, parlayWeekRuns } from '~/libs/parlay/launch';
 import { PHASE_LABEL, phaseOf, weekLabel } from '~/libs/parlay/standings';
 import {
   creditsMessage,
@@ -61,6 +61,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       newWeek > SUPER_BOWL_WEEK
     ) {
       return typedjson({ message: 'Pick a week from 1 to the Super Bowl.' });
+    }
+    if (!parlayHasWeek(newWeek)) {
+      return typedjson({ message: `The game has no ${weekLabel(newWeek)}.` });
     }
     if (!parlayWeekRuns(currentSeason.year, newWeek)) {
       return typedjson({

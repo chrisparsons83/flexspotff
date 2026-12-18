@@ -64,6 +64,9 @@ export default function ParlayChallengeRules() {
           odds are ranked by the most legs, then by the most hits their member
           has on that leaderboard; if those are equal too, they share a place.
         </p>
+        {boards.includes('regular') && (
+          <p>The regular season is weeks 1 to 17: there is no week 18.</p>
+        )}
         {boards.length > 1 && (
           <p>
             The regular season and the playoffs have separate leaderboards: the
