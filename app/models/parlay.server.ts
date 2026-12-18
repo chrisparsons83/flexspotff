@@ -12,7 +12,7 @@ type ParlaySave = {
   locksAt: Date;
 };
 
-const withLegs = {
+export const withLegs = {
   legs: {
     include: {
       line: {

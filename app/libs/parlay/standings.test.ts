@@ -1,4 +1,9 @@
-import { hitLeaderboard, phaseOf, weekLabel } from './standings';
+import {
+  hitLeaderboard,
+  parlaySeasonOver,
+  phaseOf,
+  weekLabel,
+} from './standings';
 import { describe, expect, it } from 'vitest';
 
 const hit = (
@@ -79,5 +84,61 @@ describe('phases', () => {
     expect(weekLabel(6)).toBe('Week 6');
     expect(weekLabel(19)).toBe('Wild Card');
     expect(weekLabel(22)).toBe('Super Bowl');
+  });
+});
+
+describe('parlaySeasonOver', () => {
+  const week = (weekNumber: number, isWeekScored = true, isOpen = true) => ({
+    weekNumber,
+    isOpen,
+    isWeekScored,
+  });
+  const weeks = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => week(from + i));
+
+  it('keeps a regular season going until week 17 is scored', () => {
+    expect(parlaySeasonOver(['regular'], weeks(1, 4))).toBe(false);
+    expect(parlaySeasonOver(['regular'], weeks(1, 16))).toBe(false);
+    expect(parlaySeasonOver(['regular'], weeks(1, 17))).toBe(true);
+  });
+
+  it('is not over while an open week waits to be scored', () => {
+    expect(
+      parlaySeasonOver(['regular'], [...weeks(1, 16), week(17, false)]),
+    ).toBe(false);
+    expect(
+      parlaySeasonOver(['regular'], [week(3, false), ...weeks(4, 17)]),
+    ).toBe(false);
+  });
+
+  it('ignores a week that never opened', () => {
+    expect(
+      parlaySeasonOver(['regular'], [...weeks(1, 17), week(5, false, false)]),
+    ).toBe(true);
+  });
+
+  it('ends a playoffs season with the Super Bowl, not the Wild Card', () => {
+    expect(parlaySeasonOver(['playoffs'], weeks(19, 19))).toBe(false);
+    expect(parlaySeasonOver(['playoffs'], weeks(19, 21))).toBe(false);
+    expect(
+      parlaySeasonOver(['playoffs'], [...weeks(19, 21), week(22, false)]),
+    ).toBe(false);
+    expect(parlaySeasonOver(['playoffs'], weeks(19, 22))).toBe(true);
+  });
+
+  it('ends a season with both boards on its last one', () => {
+    expect(parlaySeasonOver(['regular', 'playoffs'], weeks(1, 17))).toBe(false);
+    expect(
+      parlaySeasonOver(
+        ['regular', 'playoffs'],
+        [...weeks(1, 17), ...weeks(19, 22)],
+      ),
+    ).toBe(true);
+  });
+
+  it('is not over with no open weeks, or no boards', () => {
+    expect(parlaySeasonOver(['regular'], [])).toBe(false);
+    expect(parlaySeasonOver(['regular'], [week(17, true, false)])).toBe(false);
+    expect(parlaySeasonOver([], weeks(1, 17))).toBe(false);
   });
 });

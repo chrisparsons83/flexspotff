@@ -9,18 +9,19 @@ import {
   CollapsibleTrigger,
 } from '~/components/ui/collapsible';
 import { SegmentedControl } from '~/components/ui/segmented-control';
-import { MARKETS, type MarketCategory } from '~/libs/parlay/markets';
+import { CATEGORY_LABEL, MARKETS } from '~/libs/parlay/markets';
 
-const CATEGORIES: { value: Exclude<MarketCategory, 'game'>; label: string }[] =
+const CATEGORIES = (
   [
-    { value: 'touchdowns', label: 'Touchdowns' },
-    { value: 'passing', label: 'Passing' },
-    { value: 'rushing', label: 'Rushing' },
-    { value: 'receiving', label: 'Receiving' },
-    { value: 'scrimmage', label: 'Rush + Rec' },
-    { value: 'defense', label: 'Defense' },
-    { value: 'kicking', label: 'Kicking' },
-  ];
+    'touchdowns',
+    'passing',
+    'rushing',
+    'receiving',
+    'scrimmage',
+    'defense',
+    'kicking',
+  ] as const
+).map(value => ({ value, label: CATEGORY_LABEL[value] }));
 
 type Props = {
   /** The game's player props. */

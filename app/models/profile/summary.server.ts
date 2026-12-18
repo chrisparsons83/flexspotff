@@ -81,6 +81,7 @@ export async function getProfileSummary(
     guillotineTeams,
     bestBallTeams,
     survivorEntries,
+    parlayCount,
   ] = await Promise.all([
     getSeasonState(),
     prisma.team.findMany({
@@ -157,6 +158,9 @@ export async function getProfileSummary(
       where: { userId },
       select: { pool: { select: { year: true } } },
     }),
+    // Graded parlays only, as the tab reads, so an open week's parlay does
+    // not open a tab with nothing on it.
+    prisma.parlay.count({ where: { userId, result: { not: 'PENDING' } } }),
   ]);
 
   const career = teams.reduce(
@@ -221,6 +225,7 @@ export async function getProfileSummary(
     locksCount > 0 && 'locks',
     dfs._count._all > 0 && 'dfs-survivor',
     (fSquared._count._all > 0 || fSquaredPicked > 0) && 'f-squared',
+    parlayCount > 0 && 'parlay',
   ].filter((value): value is string => typeof value === 'string');
 
   const [highlights, titles] = await Promise.all([

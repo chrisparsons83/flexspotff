@@ -9,6 +9,12 @@ export const LAST_REGULAR_SEASON_WEEK = 18;
 export const FIRST_POSTSEASON_WEEK = LAST_REGULAR_SEASON_WEEK + 1;
 export const SUPER_BOWL_WEEK = LAST_REGULAR_SEASON_WEEK + 4;
 
+/**
+ * The last NFL week any weekly side game's automation touches. Week 18 and the
+ * playoffs stay manual, and a stray 18th week must never be created.
+ */
+export const LAST_AUTOMATED_WEEK = 17;
+
 type SleeperSeasonType = 'regular' | 'post';
 
 /** Our week as Sleeper asks for it: its season type and its own week. */

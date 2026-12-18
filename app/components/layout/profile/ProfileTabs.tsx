@@ -22,6 +22,7 @@ export const PROFILE_TABS = [
   { key: 'qb-streaming', label: 'QB Streaming' },
   { key: 'spread-pool', label: 'Spread Pool' },
   { key: 'locks', label: 'Locks' },
+  { key: 'parlay', label: 'Parlay' },
   { key: 'dfs-survivor', label: 'DFS Survivor' },
   { key: 'f-squared', label: 'F²' },
 ] as const;

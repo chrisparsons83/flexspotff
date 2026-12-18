@@ -1,5 +1,6 @@
 import type { SideGameKey } from './badges';
 import { getLocksYears } from './locks.server';
+import { countParlayTitles } from './parlay.server';
 import { winnersOf } from './sideGameScoring';
 import {
   d12SeasonTotals,
@@ -44,6 +45,7 @@ export async function getSideGameTitles(
     bestBall,
     survivor,
     fSquared,
+    parlay,
   ] = await Promise.all([
     countD12Titles(userId, inProgress),
     countQbStreamingTitles(userId, inProgress),
@@ -54,6 +56,9 @@ export async function getSideGameTitles(
     countBestBallTitles(userId),
     countSurvivorTitles(userId),
     countFSquaredTitles(userId, inProgress),
+    // Settled by the game's own weeks, not `inProgress`, which ignores the
+    // postseason: see `parlaySeasonOver`.
+    countParlayTitles(userId),
   ]);
 
   return {
@@ -66,6 +71,7 @@ export async function getSideGameTitles(
     bestBall,
     survivor,
     fSquared,
+    parlay,
   };
 }
 

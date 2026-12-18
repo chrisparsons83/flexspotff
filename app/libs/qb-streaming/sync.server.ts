@@ -10,7 +10,7 @@ import {
   updateQBStreamingWeek,
 } from '~/models/qbstreamingweek.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { LAST_AUTOMATED_WEEK } from '~/utils/helpers';
+import { LAST_AUTOMATED_WEEK } from '~/utils/nfl-weeks';
 
 export type QbStreamingSyncResult = {
   message: string;

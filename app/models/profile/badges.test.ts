@@ -1,10 +1,12 @@
 import {
   BADGE_DEFINITIONS,
+  SIDE_GAME_KEYS,
   makeBadge,
   makeSideGameBadge,
   tierFor,
 } from './badges';
 import { describe, expect, it } from 'vitest';
+import { RIBBONS } from '~/styles/tokens/ribbons';
 
 describe('tierFor', () => {
   const thresholds = [1, 5, 10];
@@ -119,5 +121,30 @@ describe('a tallied badge', () => {
 
   it('is absent for a member who has never won it', () => {
     expect(makeBadge(championOfChampions, 0)).toBeNull();
+  });
+});
+
+describe('the Parlay Challenge champion', () => {
+  it('is a side game title, one star per season won', () => {
+    expect(makeSideGameBadge('parlay', 1)).toMatchObject({
+      key: 'parlay-champion',
+      label: 'Parlay Challenge Champion',
+      description: 'Won Parlay Challenge',
+      tier: 1,
+    });
+    expect(makeSideGameBadge('parlay', 2)).toMatchObject({ tier: 2 });
+    expect(makeSideGameBadge('parlay', 0)).toBeNull();
+  });
+});
+
+// A badge with no ribbon draws with no icon or colour, and nothing else says so.
+describe('ribbons', () => {
+  it('has one for every badge', () => {
+    const keys = [
+      ...Object.values(BADGE_DEFINITIONS).map(definition => definition.key),
+      ...SIDE_GAME_KEYS.map(game => makeSideGameBadge(game, 1)!.key),
+    ];
+
+    expect(keys.filter(key => !RIBBONS[key])).toEqual([]);
   });
 });
