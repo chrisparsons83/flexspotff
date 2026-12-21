@@ -2,6 +2,7 @@ import MemberName from '~/components/ui/MemberName';
 import { ProfileLink } from '~/components/ui/profile-link';
 import type { BracketKind } from '~/libs/bracket';
 import { gameLabel, roundTitle } from '~/libs/bracket';
+import type { LayoutGame } from '~/libs/bracket-layout';
 import { layoutBracket } from '~/libs/bracket-layout';
 import { cn } from '~/utils';
 
@@ -15,15 +16,10 @@ type BracketTeam = {
 } | null;
 
 /** One stored playoff game with the teams on each side. */
-export type BracketGame = {
+export type BracketGame = LayoutGame & {
   id: string;
   bracket: BracketKind;
-  round: number;
-  matchupId: number;
   placement: number | null;
-  countsTowardRecord: boolean;
-  topFromMatchupId: number | null;
-  bottomFromMatchupId: number | null;
   winningTeamId: string | null;
   advancingTeamId: string | null;
   topTeam: BracketTeam;
@@ -40,7 +36,8 @@ const LABEL_HEIGHT = 24;
 const TEAM_HEIGHT = 38;
 const CARD_WIDTH = 224;
 const CARD_HEIGHT = TEAM_HEIGHT * 2;
-const ROW_PITCH = LABEL_HEIGHT + CARD_HEIGHT + 16;
+const ROW_GAP = 16;
+const ROW_PITCH = LABEL_HEIGHT + CARD_HEIGHT + ROW_GAP;
 const COLUMN_GAP = 48;
 
 /**
@@ -68,7 +65,7 @@ export function Bracket({
     cardTop(positions.get(matchupId)!.row) + CARD_HEIGHT / 2;
 
   const width = columns.length * (CARD_WIDTH + COLUMN_GAP) - COLUMN_GAP;
-  const height = TITLE_HEIGHT + rowCount * ROW_PITCH - 16;
+  const height = TITLE_HEIGHT + rowCount * ROW_PITCH - ROW_GAP;
 
   return (
     <div className='overflow-x-auto'>
