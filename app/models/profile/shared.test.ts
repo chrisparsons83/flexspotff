@@ -522,6 +522,27 @@ describe('aggregatePlayoffStats', () => {
 
     expect(stats.size).toBe(0);
   });
+
+  // The bracket is stored once the regular season ends, so mid-playoffs it has
+  // undecided games next to decided ones.
+  it('names no champion while the title game is undecided', () => {
+    const stats = aggregatePlayoffStats([
+      playoffGame(),
+      playoffGame({
+        isTitleGame: true,
+        winningTeam: null,
+        losingTeam: null,
+        advancingTeam: null,
+      }),
+    ]);
+
+    expect(stats.get('u1')).toMatchObject({
+      championships: 0,
+      wins: 1,
+      losses: 0,
+    });
+    expect(stats.get('u2')).toMatchObject({ wins: 0, losses: 1 });
+  });
 });
 
 describe('memberSinceYear', () => {

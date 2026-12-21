@@ -69,6 +69,23 @@ sacko. _Avoid_: knocked out, out of the playoffs
 **Roster lock**: Stopping an eliminated team from making roster moves in Sleeper
 for the rest of the season. _Avoid_: freeze, lineup lock
 
+**Winners Bracket**: The playoff bracket deciding a league's champion. _Avoid_:
+playoffs, championship bracket
+
+**Sacko Bracket**: The bracket among the teams that missed the playoffs, where
+losing moves a team on, deciding the sacko. _Avoid_: losers bracket, toilet
+bowl, consolation bracket
+
+**Sacko**: The team that finishes last in its league. _Avoid_: last place, loser
+
+**Placement game**: A bracket game played by teams that have left the path to
+the title or the sacko, deciding a finishing place such as 3rd or 9th. _Avoid_:
+consolation game
+
+**Projected bracket**: Sleeper's preview of a bracket before the regular season
+ends, seeded from the standings of the moment. It is never a league's bracket.
+_Avoid_: preview bracket
+
 ## Schedule
 
 **NFL week**: A numbered week of the NFL schedule, and what a side game week

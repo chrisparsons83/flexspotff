@@ -1,6 +1,8 @@
 import {
   classifyBracket,
   finishLabelForPlace,
+  gameLabel,
+  roundTitle,
   placesForPlacementGame,
   type SleeperBracketEntry,
 } from './bracket';
@@ -55,6 +57,33 @@ const fixture = (name: string): SleeperBracketEntry[] =>
   JSON.parse(fs.readFileSync(`test/fixtures/sleeper/${name}.json`, 'utf8'));
 
 describe('classifyBracket', () => {
+  it('records which earlier game feeds each side by its winner link', () => {
+    const games = byMatchup(classifyBracket(sixTeamBracket, 'WINNERS'));
+
+    // A first-round game and a bye side have nothing coming in.
+    expect(games.get(1)).toMatchObject({
+      topFromMatchupId: null,
+      bottomFromMatchupId: null,
+    });
+    expect(games.get(3)).toMatchObject({
+      topFromMatchupId: null,
+      bottomFromMatchupId: 1,
+    });
+    expect(games.get(5)).toMatchObject({
+      topFromMatchupId: 3,
+      bottomFromMatchupId: 4,
+    });
+  });
+
+  it('leaves a placement game with no feeders, as it is fed by losers', () => {
+    const games = byMatchup(classifyBracket(sixTeamBracket, 'WINNERS'));
+
+    expect(games.get(6)).toMatchObject({
+      topFromMatchupId: null,
+      bottomFromMatchupId: null,
+    });
+  });
+
   it('returns every game, consolation games included', () => {
     expect(classifyBracket(sixTeamBracket, 'WINNERS').games).toHaveLength(6);
   });
@@ -427,5 +456,60 @@ describe('classifyBracket, a losers bracket with no placement markers', () => {
 
     expect(games.some(game => game.isTitleGame)).toBe(false);
     expect(games.every(game => !game.countsTowardRecord)).toBe(true);
+  });
+});
+
+describe('gameLabel', () => {
+  // A twelve-team league with six teams in the playoffs.
+  const label = (bracket: 'WINNERS' | 'LOSERS', placement: number | null) =>
+    gameLabel({ bracket, placement, teamCount: 12 });
+
+  it('names the winners bracket by the better place each placement game decides', () => {
+    expect(label('WINNERS', 3)).toBe('3rd place game');
+    expect(label('WINNERS', 5)).toBe('5th place game');
+  });
+
+  it('names the sacko bracket the same way, counting from the bottom', () => {
+    expect(label('LOSERS', 3)).toBe('9th place game');
+    expect(label('LOSERS', 5)).toBe('7th place game');
+  });
+
+  it('keeps the last game of each bracket as its final', () => {
+    expect(label('WINNERS', 1)).toBe('Final');
+    expect(label('LOSERS', 1)).toBe('Sacko final');
+  });
+
+  it('leaves a game that decides no place unlabelled', () => {
+    expect(label('WINNERS', null)).toBeNull();
+    expect(label('LOSERS', null)).toBeNull();
+  });
+
+  it('leaves a placement game unlabelled when the places do not fit the league', () => {
+    expect(
+      gameLabel({ bracket: 'WINNERS', placement: 13, teamCount: 12 }),
+    ).toBe(null);
+  });
+});
+
+describe('roundTitle', () => {
+  it('names the last three rounds by their distance from the end', () => {
+    expect([1, 2, 3].map(round => roundTitle(round, 3))).toEqual([
+      'Quarterfinals',
+      'Semifinals',
+      'Finals',
+    ]);
+  });
+
+  it('numbers anything earlier', () => {
+    expect([1, 2, 3, 4].map(round => roundTitle(round, 4))).toEqual([
+      'Round 1',
+      'Quarterfinals',
+      'Semifinals',
+      'Finals',
+    ]);
+  });
+
+  it('calls the only round of a one-round bracket the finals', () => {
+    expect(roundTitle(1, 1)).toBe('Finals');
   });
 });
