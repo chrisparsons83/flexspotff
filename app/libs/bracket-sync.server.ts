@@ -1,8 +1,10 @@
 import { classifyBracket, sleeperBracketJson } from './bracket';
 import { countSleeperCall } from '~/libs/sleeper/client.server';
 import type { League } from '~/models/league.server';
-import { upsertPlayoffGame } from '~/models/playoffgame.server';
+import { replacePlayoffGames } from '~/models/playoffgame.server';
+import { getSeasonState } from '~/models/seasonState.server';
 import { getTeams } from '~/models/team.server';
+import { regularSeasonIsOver } from '~/utils/seasonStructure';
 
 /**
  * Pulls both postseason brackets for a league out of Sleeper and stores them.
@@ -11,6 +13,12 @@ import { getTeams } from '~/models/team.server';
  * shape, so both go through the same classification. Which side advances is
  * detected per bracket rather than assumed - the sacko bracket advances whoever
  * scores least - so the sacko lands on the right member.
+ *
+ * Nothing is stored until the league's regular season is over. Before that
+ * Sleeper serves a projected bracket seeded from the standings of the moment,
+ * which is never the league's bracket. Once it is over the bracket is real
+ * whether or not a game has been decided, and each sync replaces what was
+ * stored outright.
  */
 
 const BRACKETS = [
@@ -19,6 +27,8 @@ const BRACKETS = [
 ] as const;
 
 export async function syncLeagueBrackets(league: League): Promise<number> {
+  if (!regularSeasonIsOver(league, await getSeasonState())) return 0;
+
   // Sleeper identifies bracket sides by roster id, which is only unique within
   // a league, so the lookup has to be built per league.
   const teams = await getTeams(league.id);
@@ -52,20 +62,20 @@ export async function syncLeagueBrackets(league: League): Promise<number> {
 
     const entries = sleeperBracketJson.parse(body);
 
-    // Before the playoffs Sleeper also serves a projected bracket, seeded from
-    // the current standings with no results in it. Storing that would put
-    // members in the playoffs or the sacko bracket on a projection, so wait
-    // until a game in it has been decided.
-    if (!entries.some(entry => entry.w != null)) continue;
+    // Nothing to replace the stored games with, so leave them be.
+    if (entries.length === 0) continue;
+
     const { games } = classifyBracket(entries, bracket);
 
-    for (const game of games) {
-      await upsertPlayoffGame({
-        leagueId: league.id,
-        bracket,
+    await replacePlayoffGames(
+      league.id,
+      bracket,
+      games.map(game => ({
         round: game.round,
         matchupId: game.matchupId,
         placement: game.placement,
+        topFromMatchupId: game.topFromMatchupId,
+        bottomFromMatchupId: game.bottomFromMatchupId,
         isTitleGame: game.isTitleGame,
         countsTowardRecord: game.countsTowardRecord,
         topTeamId: resolve(game.topRosterId),
@@ -73,9 +83,9 @@ export async function syncLeagueBrackets(league: League): Promise<number> {
         winningTeamId: resolve(game.winningRosterId),
         losingTeamId: resolve(game.losingRosterId),
         advancingTeamId: resolve(game.advancingRosterId),
-      });
-      gamesStored++;
-    }
+      })),
+    );
+    gamesStored += games.length;
   }
 
   return gamesStored;

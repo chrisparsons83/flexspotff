@@ -711,6 +711,14 @@ model PlayoffGame {
   /// third-place game, and so on. Null on games that decide no final placing.
   placement Int?
 
+  /// The earlier game whose moving-on team fills each side - Sleeper's
+  /// `t1_from.w` / `t2_from.w`, as a `matchupId` in the same bracket. Null for a
+  /// side nobody comes to: a first-round game, a bye, or a placement game, whose
+  /// sides are filled from `l` links instead. Stored so the bracket page can
+  /// draw its lines before either game has been decided.
+  topFromMatchupId    Int?
+  bottomFromMatchupId Int?
+
   /// The game that decides this bracket's title.
   isTitleGame Boolean @default(false)
 

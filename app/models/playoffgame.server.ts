@@ -3,12 +3,13 @@ import { prisma } from '~/db.server';
 
 export type { PlayoffGame } from '@prisma/client';
 
-export type PlayoffGameUpsert = {
-  leagueId: string;
-  bracket: BracketType;
+export type PlayoffGameInput = {
   round: number;
   matchupId: number;
   placement: number | null;
+  /** The `matchupId`s feeding each side by their moving-on team, if any. */
+  topFromMatchupId: number | null;
+  bottomFromMatchupId: number | null;
   isTitleGame: boolean;
   countsTowardRecord: boolean;
   topTeamId: string | null;
@@ -19,20 +20,24 @@ export type PlayoffGameUpsert = {
 };
 
 /**
- * Writes one bracket game, keyed by its position in the bracket rather than by
- * id, so re-syncing a league as its playoffs progress fills in results instead
- * of duplicating games.
+ * Swaps one bracket of a league for a fresh copy, all or nothing.
+ *
+ * Replaced rather than upserted by `matchupId`: a bracket that is regenerated
+ * can drop or renumber games, and an upsert would leave the old ones behind as
+ * orphans next to the real ones. Delete and insert share a transaction so a
+ * reader never sees the bracket half-written, or empty.
  */
-export async function upsertPlayoffGame(game: PlayoffGameUpsert) {
-  const { leagueId, bracket, matchupId, ...rest } = game;
-
-  return prisma.playoffGame.upsert({
-    where: {
-      leagueId_bracket_matchupId: { leagueId, bracket, matchupId },
-    },
-    update: rest,
-    create: game,
-  });
+export async function replacePlayoffGames(
+  leagueId: string,
+  bracket: BracketType,
+  games: PlayoffGameInput[],
+) {
+  await prisma.$transaction([
+    prisma.playoffGame.deleteMany({ where: { leagueId, bracket } }),
+    prisma.playoffGame.createMany({
+      data: games.map(game => ({ ...game, leagueId, bracket })),
+    }),
+  ]);
 }
 
 const PLAYOFF_TEAM = { include: { user: true } } as const;

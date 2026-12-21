@@ -76,6 +76,13 @@ export type ClassifiedBracketGame = {
   topRosterId: number | null;
   bottomRosterId: number | null;
   /**
+   * The earlier game whose moving-on team fills each side (Sleeper's
+   * `t1_from.w` / `t2_from.w`), or null when nobody comes to that side - a
+   * first-round game, a bye, or a placement game fed by `l` links.
+   */
+  topFromMatchupId: number | null;
+  bottomFromMatchupId: number | null;
+  /**
    * Whoever actually outscored the other, in both brackets. That is Sleeper's
    * `w` in the winners bracket and its `l` in the losers bracket - see the note
    * at the top of this file. Storing the sporting result rather than Sleeper's
@@ -210,6 +217,8 @@ export function classifyBracket(
       countsTowardRecord: path.has(entry.m),
       topRosterId: entry.t1 ?? null,
       bottomRosterId: entry.t2 ?? null,
+      topFromMatchupId: entry.t1_from?.w ?? null,
+      bottomFromMatchupId: entry.t2_from?.w ?? null,
       // Sleeper's `w` is whoever moved on, not whoever scored more. They are
       // the same team in the winners bracket and opposites in the losers one.
       winningRosterId: (isWinners ? entry.w : entry.l) ?? null,
@@ -286,4 +295,44 @@ export function finishLabelForPlace(place: number, teamCount: number): string {
   if (place === 3 || place === 4) return 'Semifinalist';
   if (place === 5 || place === 6) return 'Quarterfinalist';
   return ordinal(place);
+}
+
+/**
+ * What a bracket game decides, for the bracket page.
+ *
+ * A bracket's `p: 1` game is its last, and is named for what it settles - the
+ * title or the sacko. Any other placement game is named for the better of the
+ * two places it decides, so the ninth-place game in a twelve-team league is the
+ * one deciding 9th and 10th. Null for a game that decides no place, and for one
+ * whose places do not fit the league.
+ */
+export function gameLabel({
+  bracket,
+  placement,
+  teamCount,
+}: {
+  bracket: BracketKind;
+  placement: number | null;
+  teamCount: number;
+}): string | null {
+  if (placement === null) return null;
+  if (placement === 1) return bracket === 'WINNERS' ? 'Final' : 'Sacko final';
+
+  const places = placesForPlacementGame({ bracket, placement, teamCount });
+  if (!places) return null;
+  return `${ordinal(
+    Math.min(places.advancingPlace, places.otherPlace),
+  )} place game`;
+}
+
+/**
+ * A round's column title, by how far it is from the bracket's last round. The
+ * same in both brackets, since each ends in its own final.
+ */
+export function roundTitle(round: number, lastRound: number): string {
+  const fromEnd = lastRound - round;
+  if (fromEnd === 0) return 'Finals';
+  if (fromEnd === 1) return 'Semifinals';
+  if (fromEnd === 2) return 'Quarterfinals';
+  return `Round ${round}`;
 }
