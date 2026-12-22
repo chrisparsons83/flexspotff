@@ -127,6 +127,27 @@ describe('syncCurrentWeekScores', () => {
     expect(syncs.syncNflGameWeek).toHaveBeenCalledWith(2026, [3]);
   });
 
+  it('syncs a kickoff exactly 15 minutes away but waits at 16', async () => {
+    setNow('2026-11-03T15:07:00Z');
+    setPreGameKickoffs('2026-11-03T15:22:00Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
+
+    setPreGameKickoffs('2026-11-03T15:23:00Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats minute 4 as the hourly check and minute 5 as between checks', async () => {
+    setNow('2026-11-03T15:04:59Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
+
+    setNow('2026-11-03T15:05:00Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
+  });
+
   // Leagues and D12 have to move together - the whole point of one orchestrator.
   it('resyncs both league and D12 scores while games are in progress', async () => {
     setActiveGames(2);

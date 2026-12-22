@@ -39,6 +39,20 @@ function isFirstRunOfHour(now: Date) {
 }
 
 /**
+ * Whether this run has nothing to ask Sleeper. Outside games the monitor asks
+ * once an hour, but keeps running every five minutes when a stored kickoff is
+ * due or has already passed so the first score of a game is never delayed.
+ */
+async function isQuietTime(year: number, now = new Date()) {
+  if (isFirstRunOfHour(now)) return false;
+  const preGames = await getPreGameNflGames(year);
+  return !preGames.some(
+    game =>
+      game.gameStartTime.getTime() <= now.getTime() + KICKOFF_WATCH_WINDOW_MS,
+  );
+}
+
+/**
  * Pulls the current week's NFL game state, then resyncs every scoreboard that
  * depends on it.
  *
@@ -76,28 +90,17 @@ export async function syncCurrentWeekScores({
   // score of the last game of the day.
   const gamesInProgressBefore = (await getActiveNflGames())._count.id;
 
-  // Outside games the monitor asks Sleeper once an hour, but keeps running
-  // every five minutes when a stored kickoff is due or has already passed so
-  // the first score of a game is never delayed. A forced resync always runs.
-  if (!force && gamesInProgressBefore === 0) {
-    const now = new Date();
-    if (!isFirstRunOfHour(now)) {
-      const kickoffDue = (await getPreGameNflGames(year)).some(
-        game =>
-          game.gameStartTime.getTime() <=
-          now.getTime() + KICKOFF_WATCH_WINDOW_MS,
-      );
-      if (!kickoffDue) {
-        return {
-          synced: true,
-          message: `No games are in progress or due to kick off, so the score monitor waited for the next hourly check for ${year}.`,
-          year,
-          gamesInProgressBefore,
-          gamesInProgressAfter: gamesInProgressBefore,
-          scoresResynced: false,
-        };
-      }
-    }
+  // A forced resync always runs, and so does anything while a game is in
+  // progress. Otherwise the monitor may sit this run out.
+  if (!force && gamesInProgressBefore === 0 && (await isQuietTime(year))) {
+    return {
+      synced: true,
+      message: `No games are in progress or due to kick off, so the score monitor waited for the next hourly check for ${year}.`,
+      year,
+      gamesInProgressBefore,
+      gamesInProgressAfter: gamesInProgressBefore,
+      scoresResynced: false,
+    };
   }
 
   const nflGameState = await getNflState();
