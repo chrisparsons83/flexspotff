@@ -190,9 +190,28 @@ export function planBestBallSync(
   // are kept, so one broken request can't wipe a week. A Full Sync replaces
   // everything, as it always has.
   const keptWeekWarnings: string[] = [];
+  /**
+   * The week in progress before its first kickoff: every roster on zero,
+   * which is no score yet rather than a score of nothing.
+   */
+  const isUnplayed = (week: number) =>
+    week > lastScoredWeek &&
+    (sleeper.matchups.get(week) ?? []).every(row =>
+      Object.values(row.players_points ?? {}).every(p => !p),
+    );
   const replacedWeeks = weeksToFetch(info, mode).filter(week => {
     if (isFull) return true;
     const fetched = sleeper.matchups.get(week) ?? [];
+    if (
+      fetched.length > 0 &&
+      isUnplayed(week) &&
+      storedRowsFor(week).length > 0
+    ) {
+      keptWeekWarnings.push(
+        `Sleeper sent only zero scores for week ${week}, so the stored scores were kept.`,
+      );
+      return false;
+    }
     if (fetched.length === 0) {
       keptWeekWarnings.push(
         `Sleeper sent no rows for week ${week}, so the stored scores were kept.`,
@@ -235,12 +254,7 @@ export function planBestBallSync(
   >();
   for (const week of replacedWeeks) {
     const rows = sleeper.matchups.get(week) ?? [];
-    // The week in progress before its first kickoff: every roster on zero,
-    // which is no score yet rather than a score of nothing.
-    const unplayed =
-      week > lastScoredWeek &&
-      rows.every(row => Object.values(row.players_points ?? {}).every(p => !p));
-    if (unplayed) continue;
+    if (isUnplayed(week)) continue;
     for (const row of rows) {
       let score;
       if (rosterPositions.length > 0 && row.players_points) {

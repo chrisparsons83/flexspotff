@@ -298,6 +298,30 @@ describe('planBestBallSync, Live-Week Sync', () => {
     ]);
   });
 
+  it('keeps the stored rows for a Live Week that comes back all zeros, and warns', () => {
+    const data = liveWeekData();
+    data.matchups.set(3, [row(1, 0), row(2, 0)]);
+    const stored3 = [
+      storedTeam(1, [
+        storedWeek(1, 100),
+        storedWeek(2, 105),
+        storedWeek(3, 15),
+      ]),
+      storedTeam(2, [storedWeek(1, 90), storedWeek(2, 70), storedWeek(3, 5)]),
+    ];
+    const plan = planBestBallSync(
+      data,
+      stored({ teams: stored3 }),
+      'live-week',
+    );
+
+    expect(plan.replacedWeeks).toEqual([2]);
+    expect(team(plan, 1).data.pointsFor).toBe(100 + 110 + 15);
+    expect(plan.warnings).toEqual([
+      'Sleeper sent only zero scores for week 3, so the stored scores were kept.',
+    ]);
+  });
+
   it("takes Sleeper's roster owner, and otherwise keeps the stored owner", () => {
     const data = liveWeekData();
     data.rosters[0] = roster(1, { owner_id: 'owner-new' });
