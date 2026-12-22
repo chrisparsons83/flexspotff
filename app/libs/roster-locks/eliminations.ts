@@ -2,6 +2,7 @@ import {
   classifyBracket,
   type BracketKind,
   type ClassifiedBracketGame,
+  type SleeperBracketEntry,
   type SleeperBracketJson,
 } from '~/libs/bracket';
 
@@ -55,6 +56,79 @@ function readResult(game: ClassifiedBracketGame) {
     return { advanced: bottomRosterId, eliminated: topRosterId };
   }
   return null;
+}
+
+/** A roster's points in one round's Sleeper matchups. */
+export type RosterPoints = { roster_id: number; points: number | null };
+
+/**
+ * Fills in the games Sleeper has not settled yet, from the final scores of the
+ * round they were played in. A game Sleeper has already decided is left alone.
+ * In the winners bracket the higher scorer advances, and in the losers bracket
+ * the lower one does. A tie, or a missing score, leaves the game undecided.
+ */
+export function settleFromScores(
+  brackets: LeagueBrackets,
+  scoresByRound: Map<number, RosterPoints[]>,
+): LeagueBrackets {
+  return {
+    WINNERS: settleBracket(brackets.WINNERS, 'WINNERS', scoresByRound),
+    LOSERS: settleBracket(brackets.LOSERS, 'LOSERS', scoresByRound),
+  };
+}
+
+/**
+ * Settles one bracket round by round, so a game's slot can be filled from an
+ * earlier game's settled winner. Games in the same round never feed each other.
+ */
+function settleBracket(
+  entries: SleeperBracketJson | null,
+  bracket: BracketKind,
+  scoresByRound: Map<number, RosterPoints[]>,
+): SleeperBracketJson | null {
+  if (!entries) return null;
+
+  const settled = new Map<number, SleeperBracketEntry>();
+  for (const entry of [...entries].sort((a, b) => a.r - b.r)) {
+    settled.set(entry.m, settleEntry(entry, bracket, scoresByRound, settled));
+  }
+  return entries.map(entry => settled.get(entry.m) ?? entry);
+}
+
+/** A side that Sleeper has not filled yet comes from the game it follows. */
+function slotRoster(
+  roster: number | null | undefined,
+  from: SleeperBracketEntry['t1_from'],
+  settled: Map<number, SleeperBracketEntry>,
+): number | null {
+  if (roster != null) return roster;
+  if (from?.w == null) return null;
+  return settled.get(from.w)?.w ?? null;
+}
+
+function settleEntry(
+  entry: SleeperBracketEntry,
+  bracket: BracketKind,
+  scoresByRound: Map<number, RosterPoints[]>,
+  settled: Map<number, SleeperBracketEntry>,
+): SleeperBracketEntry {
+  const top = slotRoster(entry.t1, entry.t1_from, settled);
+  const bottom = slotRoster(entry.t2, entry.t2_from, settled);
+  const game = { ...entry, t1: top, t2: bottom };
+
+  const scores = scoresByRound.get(entry.r);
+  if (game.w != null || !scores || top == null || bottom == null) return game;
+
+  const topPoints = scores.find(score => score.roster_id === top)?.points;
+  const bottomPoints = scores.find(score => score.roster_id === bottom)?.points;
+  if (topPoints == null || bottomPoints == null) return game;
+  if (topPoints === bottomPoints) return game;
+
+  const topScored = topPoints > bottomPoints;
+  const topAdvances = bracket === 'WINNERS' ? topScored : !topScored;
+  return topAdvances
+    ? { ...game, w: top, l: bottom }
+    : { ...game, w: bottom, l: top };
 }
 
 /**
