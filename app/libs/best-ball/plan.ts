@@ -243,15 +243,7 @@ export function planBestBallSync(
   const unknownSlots = new Set<string>();
 
   // Roster ID -> its week scores for the weeks this sync replaces.
-  const scoresByRoster = new Map<
-    number,
-    {
-      week: number;
-      points: number;
-      starters: string[];
-      startingPlayerPoints: number[];
-    }[]
-  >();
+  const scoresByRoster = new Map<number, StoredBestBallWeek[]>();
   for (const week of replacedWeeks) {
     const rows = sleeper.matchups.get(week) ?? [];
     if (isUnplayed(week)) continue;
