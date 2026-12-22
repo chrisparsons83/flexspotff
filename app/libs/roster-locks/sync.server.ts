@@ -3,7 +3,7 @@ import {
   FINAL_ROUND,
   hasUndecidedGame,
   readPathResults,
-  type LeagueBrackets,
+  settleFromScores,
   type PathResult,
 } from './eliminations';
 import { errorMessage } from './errors';
@@ -14,7 +14,11 @@ import {
 } from './playoff-weeks.server';
 import { DateTime } from 'luxon';
 import { postAdminAlert } from '~/libs/admin-alerts.server';
-import { getLeagueBracket, getRosterSettings } from '~/libs/sleeper/api.server';
+import {
+  getLeagueBracket,
+  getLeagueMatchups,
+  getRosterSettings,
+} from '~/libs/sleeper/api.server';
 import {
   lockRoster,
   REPLACE_TOKEN_STEPS,
@@ -84,8 +88,9 @@ export type RosterLockReport = {
  * Locks the Sleeper roster of every team that can no longer win its league or
  * finish as the sacko, in the current season's main leagues.
  *
- * Sleeper's bracket decides who is out, and a round only counts once every NFL
- * game of its week is complete. Each lock is recorded, and a recorded team is
+ * Sleeper's bracket decides who is out, or, for a game Sleeper has not settled
+ * yet, that round's final scores do. A round only counts once every NFL game of
+ * its week is complete. Each lock is recorded, and a recorded team is
  * never locked again, so a commissioner can unlock one by hand. Nothing here
  * unlocks a team.
  *
@@ -219,11 +224,24 @@ async function checkLeague({
   };
 
   try {
-    const [winners, losers] = await Promise.all([
+    const [winners, losers, matchups] = await Promise.all([
       getLeagueBracket(league.sleeperLeagueId, 'WINNERS'),
       getLeagueBracket(league.sleeperLeagueId, 'LOSERS'),
+      Promise.all(
+        rounds.map(round =>
+          getLeagueMatchups(league.sleeperLeagueId, weekOf(round)),
+        ),
+      ),
     ]);
-    const brackets: LeagueBrackets = { WINNERS: winners, LOSERS: losers };
+    // Sleeper fills a round's result in after its week, so the final scores
+    // decide any game it has not settled yet.
+    const scoresByRound = new Map(
+      rounds.map((round, i) => [round, matchups[i]] as const),
+    );
+    const brackets = settleFromScores(
+      { WINNERS: winners, LOSERS: losers },
+      scoresByRound,
+    );
     const { eliminated, advanced } = readPathResults(brackets, rounds);
     const locks = await getRosterLocks(league.id);
 

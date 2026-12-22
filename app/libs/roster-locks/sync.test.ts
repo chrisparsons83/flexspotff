@@ -43,10 +43,34 @@ const decidedThrough = (
     game.r <= round ? game : { ...game, w: undefined, l: undefined },
   );
 
+/**
+ * Final points for one round's games, as Sleeper's matchups show them once the
+ * games are over. The team the bracket advances scores 120 and the other 90,
+ * except in the losers bracket, where the advancing team is the lower scorer.
+ */
+const finalPoints = (
+  bracket: SleeperBracketEntry[],
+  round: number,
+  isWinners: boolean,
+) =>
+  bracket
+    .filter(game => game.r === round && game.t1 != null && game.t2 != null)
+    .flatMap(game =>
+      [game.t1!, game.t2!].map(roster => ({
+        roster_id: roster,
+        matchup_id: game.m,
+        points: (roster === game.w) === isWinners ? 120 : 90,
+        starters: [],
+        starters_points: [],
+      })),
+    );
+
 type League = {
   winners: SleeperBracketEntry[] | null;
   losers: SleeperBracketEntry[] | null;
   rosters: Record<number, Record<string, number>>;
+  /** Each week's matchups, by week. A week not listed has none. */
+  matchups: Record<number, ReturnType<typeof finalPoints>>;
 };
 
 describe('lockEliminatedTeams', () => {
@@ -80,11 +104,14 @@ describe('lockEliminatedTeams', () => {
       return reply({ data: { roster_update_settings: { settings: sent } } });
     }
 
-    const [, id, path] = url.match(/\/league\/([^/]+)\/(\w+)$/)!;
+    const [, id, path, week] = url.match(
+      /\/league\/([^/]+)\/(\w+)(?:\/(\d+))?$/,
+    )!;
     const league = sleeper[id];
     if (!league) return reply(null, 404);
     if (path === 'winners_bracket') return reply(league.winners);
     if (path === 'losers_bracket') return reply(league.losers);
+    if (path === 'matchups') return reply(league.matchups[Number(week)] ?? []);
     return reply(
       Object.entries(league.rosters).map(([roster, settings]) => ({
         roster_id: Number(roster),
@@ -114,6 +141,7 @@ describe('lockEliminatedTeams', () => {
           { wins: i, waiver_budget_used: 40 + i, fpts_decimal: 7 },
         ]),
       ),
+      matchups: {},
     };
   };
 
@@ -154,6 +182,12 @@ describe('lockEliminatedTeams', () => {
     sleeper[name].losers = decidedThrough(losers2020, 2);
     await setWeekStatus(16, 'complete');
   };
+
+  /** The final scores of both brackets' games in `round`. */
+  const roundScores = (round: number) => [
+    ...finalPoints(winners2020, round, true),
+    ...finalPoints(losers2020, round, false),
+  ];
 
   const written = (league = 'Admiral') =>
     writes
@@ -198,6 +232,62 @@ describe('lockEliminatedTeams', () => {
     }
     expect(alertTexts()).toHaveLength(1);
     expect(alertTexts()[0]).toContain('Admiral');
+  });
+
+  it('locks round 1 losers before Sleeper fills the bracket', async () => {
+    sleeper.Admiral.winners = decidedThrough(winners2020, 0);
+    sleeper.Admiral.losers = decidedThrough(losers2020, 0);
+    sleeper.Admiral.matchups[15] = roundScores(1);
+
+    await lockEliminatedTeams({ now: TUESDAY_15 });
+
+    expect(written()).toEqual(ROUND_1);
+    expect(alerts).not.toHaveBeenCalledWith(
+      expect.stringContaining('undecided'),
+    );
+  });
+
+  it('locks round 2 losers before Sleeper fills the bracket', async () => {
+    sleeper.Admiral.winners = decidedThrough(winners2020, 1);
+    sleeper.Admiral.losers = decidedThrough(losers2020, 1);
+    sleeper.Admiral.matchups[16] = roundScores(2);
+    await setWeekStatus(16, 'complete');
+
+    await lockEliminatedTeams({ now: MONDAY_16 });
+
+    expect(written()).toEqual([...ROUND_1, ...ROUND_2].sort((a, b) => a - b));
+  });
+
+  it('locks neither team in a tied game, and alerts once past the deadline', async () => {
+    sleeper.Admiral.winners = decidedThrough(winners2020, 0);
+    sleeper.Admiral.losers = decidedThrough(losers2020, 0);
+    // Winners game 1, 8 v 1, is a tie.
+    sleeper.Admiral.matchups[15] = roundScores(1).map(score =>
+      score.roster_id === 8 || score.roster_id === 1
+        ? { ...score, points: 100 }
+        : score,
+    );
+
+    await lockEliminatedTeams({ now: MONDAY_15 });
+    expect(written()).toEqual([2, 4, 6]);
+
+    await lockEliminatedTeams({ now: TUESDAY_15 });
+    expect(written()).toEqual([2, 4, 6]);
+    const undecided = alertTexts().filter(text => text.includes('undecided'));
+    expect(undecided).toHaveLength(1);
+    expect(undecided[0]).toContain('Admiral');
+  });
+
+  it("keeps Sleeper's result over the scores when they disagree", async () => {
+    sleeper.Admiral.winners = decidedThrough(winners2020, 0);
+    sleeper.Admiral.losers = decidedThrough(losers2020, 0);
+    // Sleeper has 1 moving on, though 8 outscored 1 in the matchup.
+    sleeper.Admiral.winners![0] = { ...winners2020[0], w: 1, l: 8 };
+    sleeper.Admiral.matchups[15] = roundScores(1);
+
+    await lockEliminatedTeams({ now: MONDAY_15 });
+
+    expect(written()).toEqual([2, 4, 6, 8]);
   });
 
   it('adds only the four path-game teams after round 2', async () => {
