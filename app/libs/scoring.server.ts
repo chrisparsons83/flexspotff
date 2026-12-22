@@ -107,7 +107,10 @@ export async function syncCurrentWeekScores({
     // Best ball is one more Sleeper league on the same week, and like the
     // guillotine is left alone once its season is over.
     try {
-      bestBallErrors = await syncActiveBestBallLeagues(year);
+      // A forced resync is an admin's, so it re-reads every week.
+      bestBallErrors = await syncActiveBestBallLeagues(year, {
+        trigger: force ? 'admin' : 'monitor',
+      });
     } catch (e) {
       bestBallErrors = [e instanceof Error ? e.message : String(e)];
     }

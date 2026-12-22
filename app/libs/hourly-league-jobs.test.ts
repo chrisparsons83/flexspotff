@@ -90,7 +90,9 @@ describe('hourly guillotine and best ball jobs', () => {
   it('syncs the best ball league when no game is in progress', async () => {
     const result = await bodyFor('sync-best-ball')();
 
-    expect(bestBallSync.syncActiveBestBallLeagues).toHaveBeenCalledWith(2026);
+    expect(bestBallSync.syncActiveBestBallLeagues).toHaveBeenCalledWith(2026, {
+      trigger: 'hourly',
+    });
     expect(result).toEqual({
       message: 'Best ball league synced for 2026',
       errors: [],
