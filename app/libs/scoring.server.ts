@@ -8,7 +8,7 @@ import {
   syncSleeperWeeklyScores,
 } from '~/libs/syncs.server';
 import { getD12SeasonByYear } from '~/models/d12season.server';
-import { getActiveNflGames } from '~/models/nflgame.server';
+import { getActiveNflGames, getPreGameNflGames } from '~/models/nflgame.server';
 import { createNflTeams } from '~/models/nflteam.server';
 import { getCurrentSeason } from '~/models/season.server';
 
@@ -30,6 +30,14 @@ export type SyncReport = {
   dfsSurvivorError?: string;
 };
 
+/** A kickoff this close wakes the monitor outside its hourly check. */
+const KICKOFF_WATCH_WINDOW_MS = 15 * 60 * 1000;
+
+/** The monitor runs every five minutes, so its first run of an hour is 0-4. */
+function isFirstRunOfHour(now: Date) {
+  return now.getUTCMinutes() < 5;
+}
+
 /**
  * Pulls the current week's NFL game state, then resyncs every scoreboard that
  * depends on it.
@@ -39,18 +47,21 @@ export type SyncReport = {
  * and neither copy knew about D12, which is why the D12 leaderboard only moved
  * when an admin pressed a button.
  *
- * It only rescores while a game is in progress. The hourly `sync-league-scores`
- * job covers the current and previous week between games, so the admin Resync
- * buttons are only needed for weeks older than that window.
+ * It rescores every five minutes while a game is in progress. Outside games it
+ * only asks Sleeper in the first five minutes of each hour, unless a stored
+ * game is already past kickoff or due to kick off within 15 minutes. The hourly
+ * `sync-league-scores` job covers the current and previous week between games,
+ * so the admin Resync buttons are only needed for weeks older than that window.
  */
 export async function syncCurrentWeekScores({
   force = false,
 }: {
   /**
-   * Resync scores even when no game is in progress. The scheduled job leaves
-   * this off so a quiet Tuesday costs nothing. A human pressing "resync" means
-   * it, usually to rewrite a week older than the current and previous ones,
-   * which `sync-league-scores` already picks up on its own.
+   * Resync scores even when no game is in progress, and skip the quiet-time
+   * gate. The scheduled job leaves this off so a quiet Tuesday costs almost
+   * nothing. A human pressing "resync" means it, usually to rewrite a week
+   * older than the current and previous ones, which `sync-league-scores`
+   * already picks up on its own.
    */
   force?: boolean;
 } = {}): Promise<SyncReport> {
@@ -64,6 +75,30 @@ export async function syncCurrentWeekScores({
   // is no longer InGame afterwards, so checking only after would miss the final
   // score of the last game of the day.
   const gamesInProgressBefore = (await getActiveNflGames())._count.id;
+
+  // Outside games the monitor asks Sleeper once an hour, but keeps running
+  // every five minutes when a stored kickoff is due or has already passed so
+  // the first score of a game is never delayed. A forced resync always runs.
+  if (!force && gamesInProgressBefore === 0) {
+    const now = new Date();
+    if (!isFirstRunOfHour(now)) {
+      const kickoffDue = (await getPreGameNflGames(year)).some(
+        game =>
+          game.gameStartTime.getTime() <=
+          now.getTime() + KICKOFF_WATCH_WINDOW_MS,
+      );
+      if (!kickoffDue) {
+        return {
+          synced: true,
+          message: `No games are in progress or due to kick off, so the score monitor waited for the next hourly check for ${year}.`,
+          year,
+          gamesInProgressBefore,
+          gamesInProgressAfter: gamesInProgressBefore,
+          scoresResynced: false,
+        };
+      }
+    }
+  }
 
   const nflGameState = await getNflState();
   const week = nflGameState.display_week;

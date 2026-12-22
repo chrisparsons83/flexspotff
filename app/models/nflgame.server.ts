@@ -88,6 +88,22 @@ export async function getActiveNflGames() {
   });
 }
 
+/**
+ * Stored games this season that have not started yet, with their kickoff
+ * times. The score monitor watches these to tell when a kickoff is due,
+ * including a game Sleeper has not marked as in progress even though its
+ * kickoff has passed.
+ */
+export async function getPreGameNflGames(year: NFLGame['year']) {
+  return prisma.nFLGame.findMany({
+    where: {
+      year,
+      status: NFLGameStatus.PreGame,
+    },
+    select: { gameStartTime: true },
+  });
+}
+
 /** The weeks of a season with a game in progress right now. */
 export async function getLiveNflWeeks(year: NFLGame['year']) {
   const games = await prisma.nFLGame.findMany({
