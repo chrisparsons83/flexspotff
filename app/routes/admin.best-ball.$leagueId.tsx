@@ -56,7 +56,9 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
   switch (formData.get('_action')) {
     case 'syncLeague': {
       try {
-        const { warnings, unmatchedTeams } = await syncBestBallLeague(league);
+        const { warnings, unmatchedTeams } = await syncBestBallLeague(league, {
+          trigger: 'admin',
+        });
         return typedjson<ActionResult>({
           message: `Synced "${league.name}".${
             unmatchedTeams > 0

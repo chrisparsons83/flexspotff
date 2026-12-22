@@ -398,6 +398,9 @@ model BestBallLeague {
   /// Set once week 17 is final, which is when each team's finish is settled.
   isComplete     Boolean   @default(false)
   lastSyncedAt   DateTime?
+  /// When the last Full Sync finished. A Live-Week Sync only reads the Live
+  /// Week and the week before it, merging them into what is stored.
+  lastFullSyncAt DateTime?
 
   /// One league a season.
   season           BestBallSeason @relation(fields: [bestBallSeasonId], references: [id], onDelete: Cascade)
