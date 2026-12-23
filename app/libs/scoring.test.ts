@@ -1,5 +1,6 @@
 import { syncCurrentWeekScores } from './scoring.server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as bestBallSync from '~/libs/best-ball/sync.server';
 import * as d12Sync from '~/libs/d12-sync.server';
 import * as playerWeekScores from '~/libs/dfs-survivor/player-week-scores.server';
 import * as guillotineSync from '~/libs/guillotine/sync.server';
@@ -10,6 +11,7 @@ import * as nflTeamModel from '~/models/nflteam.server';
 import * as seasonModel from '~/models/season.server';
 
 vi.mock('~/libs/syncs.server');
+vi.mock('~/libs/best-ball/sync.server');
 vi.mock('~/libs/d12-sync.server');
 vi.mock('~/libs/dfs-survivor/player-week-scores.server');
 vi.mock('~/libs/guillotine/sync.server');
@@ -51,6 +53,7 @@ describe('syncCurrentWeekScores', () => {
     });
     vi.mocked(syncs.syncSleeperWeeklyScores).mockResolvedValue(undefined);
     vi.mocked(d12Sync.syncD12Week).mockResolvedValue([]);
+    vi.mocked(bestBallSync.syncActiveBestBallLeagues).mockResolvedValue([]);
     vi.mocked(guillotineSync.syncActiveGuillotineLeagues).mockResolvedValue([]);
     vi.mocked(playerWeekScores.syncPlayerWeekPoints).mockResolvedValue({
       year: 2026,
@@ -160,6 +163,9 @@ describe('syncCurrentWeekScores', () => {
       2026,
       { trigger: 'monitor' },
     );
+    expect(bestBallSync.syncActiveBestBallLeagues).toHaveBeenCalledWith(2026, {
+      trigger: 'monitor',
+    });
     expect(report.scoresResynced).toBe(true);
   });
 
@@ -206,6 +212,9 @@ describe('syncCurrentWeekScores', () => {
       2026,
       { trigger: 'admin' },
     );
+    expect(bestBallSync.syncActiveBestBallLeagues).toHaveBeenCalledWith(2026, {
+      trigger: 'admin',
+    });
     expect(report.scoresResynced).toBe(true);
   });
 

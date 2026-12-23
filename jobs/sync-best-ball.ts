@@ -15,7 +15,9 @@ runHourlyLeagueJob('sync-best-ball', async () => {
     return { message: 'No current season' };
   }
 
-  const errors = await syncActiveBestBallLeagues(season.year);
+  const errors = await syncActiveBestBallLeagues(season.year, {
+    trigger: 'hourly',
+  });
   for (const err of errors) {
     console.error(` - ${err}`);
   }
