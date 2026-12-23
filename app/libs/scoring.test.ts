@@ -1,5 +1,5 @@
 import { syncCurrentWeekScores } from './scoring.server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as bestBallSync from '~/libs/best-ball/sync.server';
 import * as d12Sync from '~/libs/d12-sync.server';
 import * as playerWeekScores from '~/libs/dfs-survivor/player-week-scores.server';
@@ -26,9 +26,21 @@ const setActiveGames = (count: number) =>
     _count: { id: count },
   } as never);
 
+/** Stored games that have not started, by kickoff time. */
+const setPreGameKickoffs = (...kickoffs: string[]) =>
+  vi
+    .mocked(nflGameModel.getPreGameNflGames)
+    .mockResolvedValue(kickoffs.map(iso => ({ gameStartTime: new Date(iso) })));
+
+const setNow = (iso: string) => vi.setSystemTime(new Date(iso));
+
 describe('syncCurrentWeekScores', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // The monitor's run in the first five minutes of the hour, while quiet.
+    setNow('2026-11-03T15:02:00Z');
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       year: 2026,
     } as never);
@@ -52,6 +64,11 @@ describe('syncCurrentWeekScores', () => {
       id: 'season-1',
     } as never);
     setActiveGames(0);
+    setPreGameKickoffs();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('bails out when there is no current season', async () => {
@@ -63,7 +80,7 @@ describe('syncCurrentWeekScores', () => {
     expect(syncs.syncNflGameWeek).not.toHaveBeenCalled();
   });
 
-  it('syncs game state but leaves scores alone when no game is in progress', async () => {
+  it('syncs the NFL state on the first run of the hour while quiet, but leaves scores alone', async () => {
     const report = await syncCurrentWeekScores();
 
     expect(syncs.syncNflGameWeek).toHaveBeenCalledWith(2026, [3]);
@@ -73,6 +90,65 @@ describe('syncCurrentWeekScores', () => {
     expect(playerWeekScores.syncPlayerWeekPoints).not.toHaveBeenCalled();
     expect(report.scoresResynced).toBe(false);
     expect(report.message).toContain('left alone');
+  });
+
+  it('waits without calling Sleeper between hourly checks when no game is due', async () => {
+    setNow('2026-11-03T15:07:00Z');
+    setPreGameKickoffs('2026-11-03T15:23:00Z');
+
+    const report = await syncCurrentWeekScores();
+
+    expect(syncs.getNflState).not.toHaveBeenCalled();
+    expect(nflTeamModel.createNflTeams).not.toHaveBeenCalled();
+    expect(syncs.syncNflGameWeek).not.toHaveBeenCalled();
+    expect(syncs.syncSleeperWeeklyScores).not.toHaveBeenCalled();
+    expect(d12Sync.syncD12Week).not.toHaveBeenCalled();
+    expect(guillotineSync.syncActiveGuillotineLeagues).not.toHaveBeenCalled();
+    expect(playerWeekScores.syncPlayerWeekPoints).not.toHaveBeenCalled();
+    expect(report.synced).toBe(true);
+    expect(report.scoresResynced).toBe(false);
+    expect(report.message).toMatch(/waited/i);
+  });
+
+  it('syncs every run when a stored kickoff is due within 15 minutes', async () => {
+    setNow('2026-11-03T15:07:00Z');
+    setPreGameKickoffs('2026-11-03T15:22:00Z');
+
+    await syncCurrentWeekScores();
+
+    expect(syncs.getNflState).toHaveBeenCalled();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledWith(2026, [3]);
+  });
+
+  it('syncs every run when a stored game is past kickoff but not in progress', async () => {
+    setNow('2026-11-03T15:07:00Z');
+    setPreGameKickoffs('2026-11-03T15:05:00Z');
+
+    await syncCurrentWeekScores();
+
+    expect(syncs.getNflState).toHaveBeenCalled();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledWith(2026, [3]);
+  });
+
+  it('syncs a kickoff exactly 15 minutes away but waits at 16', async () => {
+    setNow('2026-11-03T15:07:00Z');
+    setPreGameKickoffs('2026-11-03T15:22:00Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
+
+    setPreGameKickoffs('2026-11-03T15:23:00Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats minute 4 as the hourly check and minute 5 as between checks', async () => {
+    setNow('2026-11-03T15:04:59Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
+
+    setNow('2026-11-03T15:05:00Z');
+    await syncCurrentWeekScores();
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledTimes(1);
   });
 
   // Leagues and D12 have to move together - the whole point of one orchestrator.
@@ -93,11 +169,42 @@ describe('syncCurrentWeekScores', () => {
     expect(report.scoresResynced).toBe(true);
   });
 
+  it('syncs as before while a game is in progress, even between hourly checks', async () => {
+    setNow('2026-11-03T15:07:00Z');
+    setActiveGames(1);
+
+    const report = await syncCurrentWeekScores();
+
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledWith(2026, [3]);
+    expect(syncs.syncSleeperWeeklyScores).toHaveBeenCalledWith(2026, 3);
+    expect(report.scoresResynced).toBe(true);
+  });
+
+  // A game that finished between runs was in progress when the run started, so
+  // it must resync even though no game is in progress once Sleeper answers.
+  it("records the final score of the day's last game", async () => {
+    setNow('2026-11-03T15:07:00Z');
+    vi.mocked(nflGameModel.getActiveNflGames)
+      .mockResolvedValueOnce({ _count: { id: 1 } } as never)
+      .mockResolvedValueOnce({ _count: { id: 0 } } as never);
+
+    const report = await syncCurrentWeekScores();
+
+    expect(syncs.syncNflGameWeek).toHaveBeenCalledWith(2026, [3]);
+    expect(syncs.syncSleeperWeeklyScores).toHaveBeenCalledWith(2026, 3);
+    expect(report.gamesInProgressBefore).toBe(1);
+    expect(report.gamesInProgressAfter).toBe(0);
+    expect(report.scoresResynced).toBe(true);
+  });
+
   // An admin pressing "resync" on a quiet Tuesday means it, usually to rewrite a
   // week older than the current and previous ones the hourly sync covers.
   it('resyncs on request even with no game in progress', async () => {
+    setNow('2026-11-03T15:07:00Z');
+
     const report = await syncCurrentWeekScores({ force: true });
 
+    expect(syncs.getNflState).toHaveBeenCalled();
     expect(syncs.syncSleeperWeeklyScores).toHaveBeenCalledWith(2026, 3);
     expect(d12Sync.syncD12Week).toHaveBeenCalledWith(2026, 3, 'admin');
     // So guillotine leagues get a Full Sync rather than a Live-Week Sync.

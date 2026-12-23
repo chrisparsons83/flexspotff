@@ -5,7 +5,8 @@ import { syncCurrentWeekScores } from '../app/libs/scoring.server.js';
  * Job to monitor NFL games and resync league and D12 scores while games are
  * live. Scheduled in app/utils/jobs.ts (every 5 minutes).
  *
- * It only rewrites scores while a game is in progress; the hourly
+ * It only rewrites scores while a game is in progress. Outside games it asks
+ * Sleeper once an hour, unless a kickoff is due, and the hourly
  * `sync-league-scores` job picks up late scoring and Sleeper stat corrections
  * once the games are over.
  */
