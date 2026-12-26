@@ -8,6 +8,7 @@ import {
   pingableIds,
   PLACEHOLDERS,
   usesPlaceholder,
+  withWeekTitle,
 } from './text';
 import type { EmbedBuilder } from 'discord.js';
 import type { ServerEmoji } from '~/../bot/utils';
@@ -46,9 +47,13 @@ export function composeWriteup({
     else problems.push(resolved.reason);
   }
 
-  // Emoji first, so a member's name is never read as one.
+  // The title goes in before the split, so it counts toward the limit. Emoji
+  // come next, so a member's name is never read as one.
   const contents = splitDiscordMessage(
-    fillPlaceholders(convertEmoji(text, emojis), named),
+    fillPlaceholders(
+      convertEmoji(withWeekTitle(text, figures.week), emojis),
+      named,
+    ),
   );
   const messages: WriteupMessage[] = contents.map(content => ({
     content,

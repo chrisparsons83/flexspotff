@@ -47,6 +47,13 @@ export const joinNames = (names: string[]) =>
     ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
     : names.join('');
 
+/**
+ * Puts the week in bold above a writeup's text, as its first line. Empty text
+ * gets no week, so there is nothing to post but the standings.
+ */
+export const withWeekTitle = (text: string, week: number) =>
+  text.trim() ? `**Week ${week}**\n${text}` : text;
+
 /** Writes each settled placeholder's members in, leaving the rest as typed. */
 export function fillPlaceholders(text: string, named: NamedMembers) {
   return PLACEHOLDERS.reduce((filled, placeholder) => {

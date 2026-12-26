@@ -6,6 +6,7 @@ import {
   pingSummary,
   placeholderUse,
   usesPlaceholder,
+  withWeekTitle,
 } from './text';
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +15,17 @@ const BOB = { discordId: '100000000000000002', name: 'Bob' };
 const CAT = { discordId: '100000000000000003', name: 'Cat' };
 /** Made from an old spreadsheet, so there is no account to mention. */
 const OLD = { discordId: 'sheet-old_timer', name: 'old_timer' };
+
+describe('week title', () => {
+  it('puts a bold week on its own line above the text', () => {
+    expect(withWeekTitle('What a week', 14)).toBe('**Week 14**\nWhat a week');
+  });
+
+  it('adds nothing to empty or whitespace-only text', () => {
+    expect(withWeekTitle('', 14)).toBe('');
+    expect(withWeekTitle('  \n ', 14)).toBe('  \n ');
+  });
+});
 
 describe('placeholders', () => {
   it('names everyone tied, and leaves an unsettled one as typed', () => {

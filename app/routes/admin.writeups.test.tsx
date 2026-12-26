@@ -187,6 +187,7 @@ describe('the writeup editor', () => {
         Component: () => (
           <WriteupEditor
             text='Nice week'
+            week={14}
             includeBreakdown
             hasBreakdown
             placeholders={{
@@ -214,5 +215,23 @@ describe('the writeup editor', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       '{leader} has nobody to name.',
     );
+  });
+
+  it('previews the bold week above the text', () => {
+    renderEditor();
+
+    expect(
+      screen.getByText('Week 14', { selector: 'strong' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Nice week/, { selector: 'p' }),
+    ).toBeInTheDocument();
+  });
+
+  it('previews nothing written, with no week, when there is no text', () => {
+    renderEditor({ text: '  ' });
+
+    expect(screen.getByText('Nothing written yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Week 14')).not.toBeInTheDocument();
   });
 });

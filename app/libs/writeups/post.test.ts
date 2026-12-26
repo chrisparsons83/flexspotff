@@ -127,7 +127,7 @@ describe('writeup posting', () => {
       expect(sent()).toEqual([
         {
           channelId: CHANNEL,
-          content: `<@${id(1)}> wins <:nfl:77>`,
+          content: `**Week 14**\n<@${id(1)}> wins <:nfl:77>`,
           embeds: 3,
           mentions: { parse: [], users: [id(1)] },
         },
@@ -138,6 +138,12 @@ describe('writeup posting', () => {
         channelId: CHANNEL,
         postedBy: { discordName: 'The Admin' },
       });
+    });
+
+    it('saves the text without the week title', async () => {
+      await post('{winner} wins');
+
+      expect((await getWriteup(KEY))?.text).toBe('{winner} wins');
     });
 
     it('pings a member once when the text splits', async () => {
@@ -259,7 +265,7 @@ describe('writeup posting', () => {
       expect(edits()).toEqual([
         {
           messageId: 'message-1',
-          content: `<@${id(1)}> won! <@${id(3)}> leads`,
+          content: `**Week 14**\n<@${id(1)}> won! <@${id(3)}> leads`,
           embeds: 3,
           mentions: { parse: [] },
         },
@@ -325,7 +331,7 @@ describe('writeup posting', () => {
       expect((await post('{winner}!')).status).toBe('success');
       // A new post, so it names and pings whoever is ahead now.
       expect(sent()[1]).toMatchObject({
-        content: `<@${id(2)}>!`,
+        content: `**Week 14**\n<@${id(2)}>!`,
         mentions: { parse: [], users: [id(2)] },
       });
       expect(await getWriteup(KEY)).toMatchObject({
@@ -405,7 +411,7 @@ describe('writeup posting', () => {
       await sendTestWriteup(KEY, draft('{winner} and {leader}', false));
 
       expect(sent()).toMatchObject([
-        { content: '{winner} and {leader}', embeds: 0 },
+        { content: '**Week 14**\n{winner} and {leader}', embeds: 0 },
       ]);
     });
 

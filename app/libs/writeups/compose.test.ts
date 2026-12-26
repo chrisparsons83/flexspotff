@@ -90,7 +90,7 @@ describe('standings embeds', () => {
     });
 
     expect(compose(figures, { text: '{winner}' }).messages[0].content).toBe(
-      `<@${id(1)}>`,
+      `**Week 14**\n<@${id(1)}>`,
     );
     expect(embedsOf(figures)[0].lines).toHaveLength(2);
   });
@@ -300,11 +300,42 @@ describe('Survivor embeds', () => {
     expect(
       compose(survivor({ winners: [member(4)] }), { text: '{winner}' })
         .messages[0].content,
-    ).toBe(`<@${id(4)}>`);
+    ).toBe(`**Week 4**\n<@${id(4)}>`);
   });
 });
 
 describe('messages', () => {
+  it('starts the first message with the bold week, then the text', () => {
+    const { messages } = compose(weekly(), { text: 'Hello' });
+
+    expect(messages[0].content).toBe('**Week 14**\nHello');
+  });
+
+  it('puts the week on the first message of a split writeup only', () => {
+    const { messages } = compose(weekly(), {
+      text: Array.from({ length: 300 }, (_, i) => `Line number ${i}`).join(
+        '\n',
+      ),
+    });
+
+    expect(messages.length).toBeGreaterThan(1);
+    expect(messages[0].content.startsWith('**Week 14**\n')).toBe(true);
+    for (const { content } of messages.slice(1)) {
+      expect(content).not.toContain('**Week');
+    }
+    for (const { content } of messages) {
+      expect(content.length).toBeLessThanOrEqual(2000);
+    }
+  });
+
+  it('adds no week to empty text', () => {
+    const { messages } = compose(weekly(), { text: '   ' });
+
+    expect(messages.some(({ content }) => content.includes('**Week'))).toBe(
+      false,
+    );
+  });
+
   it('splits long text, with the embeds under the last of it', () => {
     const { messages } = compose(weekly(), {
       text: Array.from({ length: 300 }, (_, i) => `Line number ${i}`).join(

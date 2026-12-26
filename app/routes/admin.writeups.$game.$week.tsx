@@ -236,6 +236,7 @@ export default function AdminWriteup() {
             <WriteupEditor
               key={`${key.game} ${key.week}`}
               text={writeup.text}
+              week={key.week}
               includeBreakdown={writeup.includeBreakdown}
               hasBreakdown={key.game !== 'SURVIVOR'}
               placeholders={placeholders}
