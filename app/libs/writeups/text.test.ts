@@ -21,6 +21,12 @@ describe('week title', () => {
     expect(withWeekTitle('What a week', 14)).toBe('**Week 14**\nWhat a week');
   });
 
+  it('leaves no blank line under the week', () => {
+    expect(withWeekTitle('\n  \r\nWhat a week', 14)).toBe(
+      '**Week 14**\nWhat a week',
+    );
+  });
+
   it('adds nothing to empty or whitespace-only text', () => {
     expect(withWeekTitle('', 14)).toBe('');
     expect(withWeekTitle('  \n ', 14)).toBe('  \n ');

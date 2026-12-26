@@ -202,6 +202,13 @@ describe('writeup posting', () => {
       expect(sent()).toEqual([]);
     });
 
+    it('refuses empty text, week title or not', async () => {
+      expect((await post(' \n ')).message).toBe(
+        'Write something to post first.',
+      );
+      expect(sent()).toEqual([]);
+    });
+
     it('never posts twice', async () => {
       await post('Hi');
 
@@ -275,6 +282,16 @@ describe('writeup posting', () => {
       expect(messageData.embeds[0].data.description).toContain(
         `**1** <@${id(2)}> — 50`,
       );
+    });
+
+    it('refuses to empty it, leaving the messages alone', async () => {
+      await post('Hi');
+
+      expect((await save(' \n ')).message).toBe(
+        'A posted writeup needs some text.',
+      );
+      expect(edits()).toEqual([]);
+      expect((await getWriteup(KEY))?.text).toBe('Hi');
     });
 
     it('adds messages at the end and moves the embeds to the last', async () => {
@@ -413,6 +430,21 @@ describe('writeup posting', () => {
       expect(sent()).toMatchObject([
         { content: '**Week 14**\n{winner} and {leader}', embeds: 0 },
       ]);
+    });
+
+    it('sends only the standings for empty text, with no week title', async () => {
+      await sendTestWriteup(KEY, draft(' \n '));
+
+      expect(sent()).toMatchObject([{ content: '', embeds: 3 }]);
+    });
+
+    it('is refused with empty text and no standings', async () => {
+      setFigures({ notReady: 'Not yet.', results: [], overall: [] });
+
+      expect((await sendTestWriteup(KEY, draft(' \n ', false))).message).toBe(
+        'There is nothing to send yet: no text and no scores.',
+      );
+      expect(sent()).toEqual([]);
     });
 
     it('is refused with no admin channel set', async () => {

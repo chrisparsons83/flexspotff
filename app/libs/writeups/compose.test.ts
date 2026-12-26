@@ -328,6 +328,19 @@ describe('messages', () => {
     }
   });
 
+  it.each([
+    ['fits a message, but not beside the week', 'word '.repeat(398).trim()],
+    ['is longer than a message', 'word '.repeat(450).trim()],
+  ])('keeps the week with a first paragraph that %s', (_, text) => {
+    const { messages } = compose(weekly(), { text });
+
+    expect(messages).toHaveLength(2);
+    expect(messages[0].content.startsWith('**Week 14**\nword ')).toBe(true);
+    for (const { content } of messages) {
+      expect(content.length).toBeLessThanOrEqual(2000);
+    }
+  });
+
   it('adds no week to empty text', () => {
     const { messages } = compose(weekly(), { text: '   ' });
 

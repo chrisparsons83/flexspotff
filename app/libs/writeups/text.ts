@@ -52,7 +52,7 @@ export const joinNames = (names: string[]) =>
  * gets no week, so there is nothing to post but the standings.
  */
 export const withWeekTitle = (text: string, week: number) =>
-  text.trim() ? `**Week ${week}**\n${text}` : text;
+  text.trim() ? `**Week ${week}**\n${text.trimStart()}` : text;
 
 /** Writes each settled placeholder's members in, leaving the rest as typed. */
 export function fillPlaceholders(text: string, named: NamedMembers) {

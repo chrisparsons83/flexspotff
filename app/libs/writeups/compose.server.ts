@@ -12,7 +12,10 @@ import {
 } from './text';
 import type { EmbedBuilder } from 'discord.js';
 import type { ServerEmoji } from '~/../bot/utils';
-import { splitDiscordMessage } from '~/libs/admin-alerts';
+import {
+  DISCORD_MESSAGE_LIMIT,
+  splitDiscordMessage,
+} from '~/libs/admin-alerts';
 import { chunkEmbedsForMessages } from '~/libs/waiver-report.server';
 
 export type WriteupMessage = { content: string; embeds: EmbedBuilder[] };
@@ -54,6 +57,8 @@ export function composeWriteup({
       convertEmoji(withWeekTitle(text, figures.week), emojis),
       named,
     ),
+    DISCORD_MESSAGE_LIMIT,
+    { titled: true },
   );
   const messages: WriteupMessage[] = contents.map(content => ({
     content,
