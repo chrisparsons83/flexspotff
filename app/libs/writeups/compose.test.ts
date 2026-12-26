@@ -305,6 +305,12 @@ describe('Survivor embeds', () => {
 });
 
 describe('messages', () => {
+  /** Too long for one message. */
+  const manyLines = Array.from(
+    { length: 300 },
+    (_, i) => `Line number ${i}`,
+  ).join('\n');
+
   it('starts the first message with the bold week, then the text', () => {
     const { messages } = compose(weekly(), { text: 'Hello' });
 
@@ -312,11 +318,7 @@ describe('messages', () => {
   });
 
   it('puts the week on the first message of a split writeup only', () => {
-    const { messages } = compose(weekly(), {
-      text: Array.from({ length: 300 }, (_, i) => `Line number ${i}`).join(
-        '\n',
-      ),
-    });
+    const { messages } = compose(weekly(), { text: manyLines });
 
     expect(messages.length).toBeGreaterThan(1);
     expect(messages[0].content.startsWith('**Week 14**\n')).toBe(true);
@@ -350,11 +352,7 @@ describe('messages', () => {
   });
 
   it('splits long text, with the embeds under the last of it', () => {
-    const { messages } = compose(weekly(), {
-      text: Array.from({ length: 300 }, (_, i) => `Line number ${i}`).join(
-        '\n',
-      ),
-    });
+    const { messages } = compose(weekly(), { text: manyLines });
 
     expect(messages.length).toBeGreaterThan(1);
     for (const { content } of messages) {

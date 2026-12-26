@@ -49,7 +49,7 @@ export const joinNames = (names: string[]) =>
 
 /**
  * Puts the week in bold above a writeup's text, as its first line. Empty text
- * gets no week, so there is nothing to post but the standings.
+ * gets no week, so a title is never sent on its own.
  */
 export const withWeekTitle = (text: string, week: number) =>
   text.trim() ? `**Week ${week}**\n${text.trimStart()}` : text;
