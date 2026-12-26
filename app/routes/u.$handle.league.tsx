@@ -33,6 +33,14 @@ import type {
   TierRecord,
 } from '~/models/profile/league.server';
 import { getLeagueProfile } from '~/models/profile/league.server';
+import type {
+  BracketRecord,
+  PostseasonColumns,
+} from '~/models/profile/leagueProfile';
+import {
+  postseasonColumns,
+  postseasonTotals,
+} from '~/models/profile/leagueProfile';
 import type { ProfileSummary } from '~/models/profile/summary.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
@@ -314,11 +322,16 @@ function SeasonHistory({ seasons }: { seasons: SeasonRow[] }) {
     // Only worth splitting out once a median season makes the two differ.
     ...(anyMedian ? ['H2H', 'Median'] : []),
     'Playoffs',
+    'Sacko',
     'PF Rank',
     'PF',
     'PA',
     'Draft',
   ];
+
+  // Looked up by name, since the H2H and Median columns move these along.
+  const playoffsColumn = columns.indexOf('Playoffs');
+  const sackoColumn = columns.indexOf('Sacko');
 
   const totals = seasons.reduce(
     (sum, season) => ({
@@ -331,14 +344,6 @@ function SeasonHistory({ seasons }: { seasons: SeasonRow[] }) {
       totalWins: sum.totalWins + season.totalWins,
       totalLosses: sum.totalLosses + season.totalLosses,
       totalTies: sum.totalTies + season.totalTies,
-      // Playoff-bracket seasons only. Adding the sacko bracket in would give a
-      // postseason total that matches neither record in the Career section.
-      playoffWins:
-        sum.playoffWins +
-        (season.playoffBracket === 'WINNERS' ? season.playoffWins : 0),
-      playoffLosses:
-        sum.playoffLosses +
-        (season.playoffBracket === 'WINNERS' ? season.playoffLosses : 0),
       pointsFor: sum.pointsFor + season.pointsFor,
       pointsAgainst: sum.pointsAgainst + season.pointsAgainst,
     }),
@@ -352,12 +357,12 @@ function SeasonHistory({ seasons }: { seasons: SeasonRow[] }) {
       totalWins: 0,
       totalLosses: 0,
       totalTies: 0,
-      playoffWins: 0,
-      playoffLosses: 0,
       pointsFor: 0,
       pointsAgainst: 0,
     },
   );
+
+  const postseason = postseasonTotals(seasons);
 
   return (
     <ProfileSection title='By Season'>
@@ -368,6 +373,12 @@ function SeasonHistory({ seasons }: { seasons: SeasonRow[] }) {
           .filter(index => index >= firstNumeric)}
         // Finish and the total record; the rest open from each row.
         primaryColumns={[2, 3]}
+        headerHints={{
+          [playoffsColumn]:
+            'Their record in games on the path to the title. Placement games, such as the 3rd place game, are not counted.',
+          [sackoColumn]:
+            'Their record in games on the path to the sacko. Placement games, such as the 7th place game, are not counted.',
+        }}
         footer={
           // A cell per column rather than one spanning three, so a phone
           // hiding the League column hides the right cell in this row too.
@@ -394,9 +405,7 @@ function SeasonHistory({ seasons }: { seasons: SeasonRow[] }) {
                 </td>
               </>
             )}
-            <td className='px-2 py-2 text-right'>
-              {totals.playoffWins}-{totals.playoffLosses}
-            </td>
+            {postseasonCells(postseason)}
             {/* A rank is not a thing you can add up. */}
             <td />
             <td className='px-2 py-2 text-right'>
@@ -440,26 +449,7 @@ function SeasonHistory({ seasons }: { seasons: SeasonRow[] }) {
                 </td>
               </>
             )}
-            <td className='whitespace-nowrap px-2 py-2 text-right'>
-              {season.playoffBracket ? (
-                <span
-                  className={
-                    season.playoffBracket === 'LOSERS' ? TEXT.bad : undefined
-                  }
-                >
-                  {/* Named as well as coloured: the sacko bracket's record
-                      is not a playoff run. */}
-                  {season.playoffBracket === 'LOSERS' && (
-                    <span className='mr-1.5 text-sm text-muted-foreground'>
-                      Sacko
-                    </span>
-                  )}
-                  {season.playoffWins}-{season.playoffLosses}
-                </span>
-              ) : (
-                '–'
-              )}
-            </td>
+            {postseasonCells(postseasonColumns(season))}
             <td className='px-2 py-2 text-right'>
               {season.pointsForRank ?? '–'}
             </td>
@@ -476,6 +466,39 @@ function SeasonHistory({ seasons }: { seasons: SeasonRow[] }) {
         ))}
       </Table>
     </ProfileSection>
+  );
+}
+
+/**
+ * A row's two postseason cells. Called rather than rendered as a component: the
+ * table opens up fragments to count a row's cells, and a component would pass
+ * for one cell and fold under the wrong names on a phone.
+ */
+function postseasonCells(columns: PostseasonColumns) {
+  return (
+    <>
+      <td className='whitespace-nowrap px-2 py-2 text-right'>
+        <PostseasonRecord bracketRecord={columns.playoffs} />
+      </td>
+      <td className='whitespace-nowrap px-2 py-2 text-right'>
+        <PostseasonRecord bracketRecord={columns.sacko} />
+      </td>
+    </>
+  );
+}
+
+/** A postseason column's record, or a muted dash where the member was not in that bracket. */
+function PostseasonRecord({
+  bracketRecord,
+}: {
+  bracketRecord: BracketRecord | null;
+}) {
+  return bracketRecord ? (
+    <>
+      {bracketRecord.wins}-{bracketRecord.losses}
+    </>
+  ) : (
+    <span className='text-muted-foreground'>–</span>
   );
 }
 
