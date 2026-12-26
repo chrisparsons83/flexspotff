@@ -29,15 +29,15 @@ import { requireProfileMember } from '~/models/profile/access.server';
 import type {
   GameLogRow,
   HeadToHeadRow,
-  PostseasonColumns,
   SeasonRow,
   TierRecord,
 } from '~/models/profile/league.server';
+import { getLeagueProfile } from '~/models/profile/league.server';
+import type { PostseasonColumns } from '~/models/profile/leagueProfile';
 import {
-  getLeagueProfile,
   postseasonColumns,
   postseasonTotals,
-} from '~/models/profile/league.server';
+} from '~/models/profile/leagueProfile';
 import type { ProfileSummary } from '~/models/profile/summary.server';
 import type { RouteHandle } from '~/utils/route-handle';
 

@@ -609,57 +609,6 @@ function groupBy<T, K>(rows: T[], keyOf: (row: T) => K): T[][] {
   return [...groups.values()];
 }
 
-type BracketRecord = { wins: number; losses: number };
-
-/** The two postseason columns of a season row. Null where a column has no record. */
-export type PostseasonColumns = {
-  playoffs: BracketRecord | null;
-  sacko: BracketRecord | null;
-};
-
-export type PostseasonLine = Pick<
-  SeasonRow,
-  'playoffBracket' | 'playoffWins' | 'playoffLosses'
->;
-
-/**
- * Which postseason column a season's record belongs in: the one for the
- * bracket they were in. A season with no bracket yet fills neither column.
- */
-export function postseasonColumns(line: PostseasonLine): PostseasonColumns {
-  const record = { wins: line.playoffWins, losses: line.playoffLosses };
-
-  return {
-    playoffs: line.playoffBracket === 'WINNERS' ? record : null,
-    sacko: line.playoffBracket === 'LOSERS' ? record : null,
-  };
-}
-
-/**
- * Each postseason column summed from its own bracket's seasons. A column no
- * season was in is null, so it reads as a dash rather than an 0-0 record.
- *
- * The two are never added together: each matches its own record in the Career
- * section, and a sum of both would match neither.
- */
-export function postseasonTotals(lines: PostseasonLine[]): PostseasonColumns {
-  const columns = lines.map(postseasonColumns);
-
-  const sumColumn = (column: keyof PostseasonColumns): BracketRecord | null => {
-    const records = columns
-      .map(season => season[column])
-      .filter((record): record is BracketRecord => record !== null);
-    if (records.length === 0) return null;
-
-    return {
-      wins: records.reduce((sum, record) => sum + record.wins, 0),
-      losses: records.reduce((sum, record) => sum + record.losses, 0),
-    };
-  };
-
-  return { playoffs: sumColumn('playoffs'), sacko: sumColumn('sacko') };
-}
-
 function buildSeasons(
   teams: ProfileTeam[],
   {
