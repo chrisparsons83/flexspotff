@@ -29,6 +29,7 @@ import {
   PLACEHOLDER_LABELS,
   placeholderUse,
   PLACEHOLDERS,
+  withWeekTitle,
 } from '~/libs/writeups/text';
 import type { WriteupStage } from '~/models/writeup.server';
 
@@ -36,6 +37,8 @@ export type EmbedPreview = { title: string; description: string };
 
 type Props = {
   text: string;
+  /** The week's number, which the Preview puts above the text as Discord will. */
+  week: number;
   includeBreakdown: boolean;
   /** Survivor has none to leave out. */
   hasBreakdown: boolean;
@@ -54,6 +57,7 @@ type Props = {
 /** Writes a writeup, shows how it will read, and posts it. */
 export default function WriteupEditor({
   text: savedText,
+  week,
   includeBreakdown: savedBreakdown,
   hasBreakdown,
   placeholders,
@@ -264,7 +268,10 @@ export default function WriteupEditor({
         <div className='grid gap-4 bg-card p-4'>
           {text.trim() ? (
             <p className='whitespace-pre-wrap break-words'>
-              <DiscordText text={fillPlaceholders(text, named)} names={names} />
+              <DiscordText
+                text={fillPlaceholders(withWeekTitle(text, week), named)}
+                names={names}
+              />
             </p>
           ) : (
             <p className='text-muted-foreground'>Nothing written yet.</p>
