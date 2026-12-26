@@ -5,7 +5,7 @@ import type { SeasonRow } from './league.server';
  * `league.server.ts` so the browser can import them.
  */
 
-type BracketRecord = { wins: number; losses: number };
+export type BracketRecord = { wins: number; losses: number };
 
 /** The two postseason columns of a season row. Null where a column has no record. */
 export type PostseasonColumns = {
@@ -13,7 +13,7 @@ export type PostseasonColumns = {
   sacko: BracketRecord | null;
 };
 
-export type PostseasonLine = Pick<
+export type PostseasonSeason = Pick<
   SeasonRow,
   'playoffBracket' | 'playoffWins' | 'playoffLosses'
 >;
@@ -22,12 +22,12 @@ export type PostseasonLine = Pick<
  * Which postseason column a season's record belongs in: the one for the
  * bracket they were in. A season with no bracket yet fills neither column.
  */
-export function postseasonColumns(line: PostseasonLine): PostseasonColumns {
-  const record = { wins: line.playoffWins, losses: line.playoffLosses };
+export function postseasonColumns(season: PostseasonSeason): PostseasonColumns {
+  const record = { wins: season.playoffWins, losses: season.playoffLosses };
 
   return {
-    playoffs: line.playoffBracket === 'WINNERS' ? record : null,
-    sacko: line.playoffBracket === 'LOSERS' ? record : null,
+    playoffs: season.playoffBracket === 'WINNERS' ? record : null,
+    sacko: season.playoffBracket === 'LOSERS' ? record : null,
   };
 }
 
@@ -38,8 +38,10 @@ export function postseasonColumns(line: PostseasonLine): PostseasonColumns {
  * The two are never added together: each matches its own record in the Career
  * section, and a sum of both would match neither.
  */
-export function postseasonTotals(lines: PostseasonLine[]): PostseasonColumns {
-  const columns = lines.map(postseasonColumns);
+export function postseasonTotals(
+  seasons: PostseasonSeason[],
+): PostseasonColumns {
+  const columns = seasons.map(postseasonColumns);
 
   const sumColumn = (column: keyof PostseasonColumns): BracketRecord | null => {
     const records = columns

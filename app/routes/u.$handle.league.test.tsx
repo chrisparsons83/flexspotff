@@ -1,5 +1,6 @@
 import MemberLeague from './u.$handle.league';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { SeasonRow } from '~/models/profile/league.server';
@@ -134,6 +135,27 @@ describe('the By Season table', () => {
     const { column } = bySeason([season(2025, 'WINNERS', 0, 1)]);
 
     expect(column('Sacko')).toEqual(['–', '–']);
+  });
+
+  it('folds each column under its own name below desktop width', async () => {
+    const user = userEvent.setup();
+    bySeason([season(2025, 'LOSERS', 1, 2)]);
+
+    for (const button of screen.getAllByRole('button', { name: 'Show more' })) {
+      await user.click(button);
+    }
+    // happy-dom still counts a removed button as focused, which crashes the
+    // next test file to use userEvent, so let go of it while it is on the page.
+    (document.activeElement as HTMLElement).blur();
+
+    const folded = (name: string) =>
+      screen
+        .getAllByRole('rowheader', { name })
+        .map(header => header.nextElementSibling?.textContent);
+    // The season's panel, then the totals row's.
+    expect(folded('Playoffs')).toEqual(['–', '–']);
+    expect(folded('Sacko')).toEqual(['1-2', '1-2']);
+    expect(folded('PF Rank')).toEqual(['4']);
   });
 
   it.each([false, true])(
