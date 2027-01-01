@@ -1,5 +1,9 @@
 import { isCurrentDefenseOrNotDefense } from './picker';
-import { type DfsSurvivorSlot, SLOT_POSITIONS } from './slots';
+import {
+  type DfsSurvivorPick,
+  type DfsSurvivorSlot,
+  SLOT_POSITIONS,
+} from './slots';
 import {
   getDfsSurvivorEntriesInOtherWeeks,
   updateDfsSurvivorLineup,
@@ -76,8 +80,7 @@ export async function saveDfsSurvivorLineup({
     savedWeek.entries.map(entry => [entry.position, entry]),
   );
 
-  const writes: { slot: DfsSurvivorSlot; playerId: string; gameId: string }[] =
-    [];
+  const writes: DfsSurvivorPick[] = [];
   const clears: DfsSurvivorSlot[] = [];
 
   for (const [slot, playerId] of slots) {

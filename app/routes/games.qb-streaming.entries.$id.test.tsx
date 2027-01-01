@@ -56,8 +56,7 @@ describe('QB Streaming Entries Action', () => {
     vi.clearAllMocks();
     vi.setSystemTime(now);
 
-    // Default auth mock - isAuthenticated returns Promise<User | null>
-    // In tests we mock it to always return User (successful auth)
+    // Every test is logged in unless it says otherwise.
     vi.mocked(auth.requireUser).mockResolvedValue(mockUser);
   });
 

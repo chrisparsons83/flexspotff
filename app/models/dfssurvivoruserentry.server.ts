@@ -1,5 +1,9 @@
 import type { DFSSurvivorUserEntry } from '@prisma/client';
 import { prisma } from '~/db.server';
+import type {
+  DfsSurvivorPick,
+  DfsSurvivorSlot,
+} from '~/libs/dfs-survivor/slots';
 
 export type { DFSSurvivorUserEntry } from '@prisma/client';
 
@@ -64,8 +68,8 @@ export async function updateDfsSurvivorLineup({
   year: number;
   week: number;
   deleteEntryIds: string[];
-  clearSlots: string[];
-  picks: { slot: string; playerId: string; gameId: string }[];
+  clearSlots: DfsSurvivorSlot[];
+  picks: DfsSurvivorPick[];
 }) {
   return prisma.$transaction([
     ...deleteEntryIds.map(id =>

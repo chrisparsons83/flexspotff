@@ -28,6 +28,18 @@ import { requireNumberParam } from '~/utils/number-params';
 import { assignCompetitionRanks } from '~/utils/rank';
 import { assertSeasonHasDataOrIsCurrent } from '~/utils/standings';
 
+/** Most points first, with ties sharing a rank in name order. */
+const rankResults = <T extends QBStreamingStandingsRow>(results: T[]) =>
+  assignCompetitionRanks(
+    [...results].sort((a, b) => {
+      if (a.pointsScored !== b.pointsScored) {
+        return b.pointsScored - a.pointsScored;
+      }
+      return a.discordName.localeCompare(b.discordName);
+    }),
+    result => result.pointsScored,
+  );
+
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const year = requireNumberParam(params.year, 'No QB Streaming that year');
 
@@ -117,18 +129,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       });
     }
 
-    const sortedResults = assignCompetitionRanks(
-      [...qbStreamingResults].sort((a, b) => {
-        if (a.pointsScored !== b.pointsScored) {
-          return b.pointsScored - a.pointsScored;
-        }
-        return a.discordName.localeCompare(b.discordName);
-      }),
-      result => result.pointsScored,
-    );
-
     return typedjson({
-      qbStreamingResults: sortedResults,
+      qbStreamingResults: rankResults(qbStreamingResults),
       currentWeekPicks: [],
       year,
       currentSeason,
@@ -168,18 +170,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     }
   }
 
-  const sortedResults = assignCompetitionRanks(
-    [...qbStreamingResults].sort((a, b) => {
-      if (a.pointsScored !== b.pointsScored) {
-        return b.pointsScored - a.pointsScored;
-      }
-      return a.discordName.localeCompare(b.discordName);
-    }),
-    result => result.pointsScored,
-  );
-
   return typedjson({
-    qbStreamingResults: sortedResults,
+    qbStreamingResults: rankResults(qbStreamingResults),
     currentWeekPicks,
     year,
     currentSeason,

@@ -19,6 +19,13 @@ export const DFS_SURVIVOR_SLOTS = [
 
 export type DfsSurvivorSlot = (typeof DFS_SURVIVOR_SLOTS)[number];
 
+/** A player picked for a slot, and the game the pick locks with. */
+export type DfsSurvivorPick = {
+  slot: DfsSurvivorSlot;
+  playerId: string;
+  gameId: string;
+};
+
 const FLEX_POSITIONS = ['RB', 'WR', 'TE'];
 
 export const SLOT_POSITIONS: Record<DfsSurvivorSlot, string[]> = {

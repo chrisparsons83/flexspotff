@@ -21,14 +21,10 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const currentSeason = await requireCurrentSeason();
+  await requireCurrentSeason();
 
-  const year = params.year
-    ? requireNumberParam(params.year, 'No such week')
-    : currentSeason.year;
-  const week = params.week
-    ? requireNumberParam(params.week, 'No such week')
-    : 1;
+  const year = requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   const [streamingWeeks, years] = await Promise.all([
     getQBStreamingWeeks(year),
