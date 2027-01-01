@@ -22,7 +22,7 @@ import {
 } from '~/models/locksgamepicks.server';
 import { getLocksWeek } from '~/models/locksweek.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import { getLocksWeekCutoff, isLocksWeekLocked } from '~/utils/locks';
 import type { RouteHandle } from '~/utils/route-handle';
 import { getCurrentTime } from '~/utils/time';
@@ -30,9 +30,7 @@ import { getCurrentTime } from '~/utils/time';
 export const handle: RouteHandle = { title: 'My Entry' };
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   let currentSeason = await getCurrentSeason();
   if (!currentSeason) {
@@ -211,9 +209,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   let currentSeason = await getCurrentSeason();
   if (!currentSeason) {

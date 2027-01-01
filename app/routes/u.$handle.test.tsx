@@ -9,7 +9,7 @@ vi.mock('~/db.server', () => ({
 }));
 // Signed in as an admin, who can always see profiles.
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: async () => ({ id: 'viewer' }) },
+  requireUser: async () => ({ id: 'viewer' }),
   isAdmin: () => true,
 }));
 vi.mock('~/models/profile/summary.server');

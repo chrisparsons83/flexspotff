@@ -8,7 +8,6 @@ import * as settingModel from '~/models/siteSetting.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: vi.fn() },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/libs/admin-alerts.server');
@@ -39,15 +38,13 @@ const post = (fields: Record<string, string>) => {
 describe('admin settings action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      admin as never,
-    );
+    vi.mocked(auth.requireAdmin).mockResolvedValue(admin as never);
   });
 
   it('checks for an admin before doing anything', async () => {
-    vi.mocked(auth.requireAdmin).mockImplementationOnce(() => {
-      throw new Response('Forbidden', { status: 403 });
-    });
+    vi.mocked(auth.requireAdmin).mockRejectedValueOnce(
+      new Response('Forbidden', { status: 403 }),
+    );
 
     await expect(
       action(
@@ -194,9 +191,7 @@ describe('admin settings page', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      admin as never,
-    );
+    vi.mocked(auth.requireAdmin).mockResolvedValue(admin as never);
     vi.mocked(settingModel.getSettings).mockResolvedValue([]);
   });
 

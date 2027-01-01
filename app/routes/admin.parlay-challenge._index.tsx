@@ -35,14 +35,11 @@ import {
   writeParlayWeekLines,
 } from '~/models/parlayweek.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { SUPER_BOWL_WEEK } from '~/utils/nfl-weeks';
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const action = formData.get('_action');
@@ -209,10 +206,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const currentSeason = await getCurrentSeason();
   if (!currentSeason) {

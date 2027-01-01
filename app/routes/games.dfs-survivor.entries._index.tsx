@@ -40,7 +40,7 @@ import {
 } from '~/models/dfssurvivoryear.server';
 import { getCurrentNflWeek, getWeekNflGames } from '~/models/nflgame.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import type { RouteHandle } from '~/utils/route-handle';
 import { getCurrentTime } from '~/utils/time';
 
@@ -117,9 +117,7 @@ function readSubmittedSlots(formData: FormData) {
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const formData = await request.formData();
   const currentTime = getCurrentTime(
@@ -350,9 +348,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const currentSeason = await getCurrentSeason();
   if (!currentSeason) {

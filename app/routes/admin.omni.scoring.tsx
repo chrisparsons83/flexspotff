@@ -26,7 +26,7 @@ import { createOmniScore } from '~/models/omniscore.server';
 import { getOmniSeason } from '~/models/omniseason.server';
 import { getActiveSports } from '~/models/omnisport.server';
 import { getSettingValues } from '~/models/siteSetting.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 const OMNI_YEAR = 2025;
 
@@ -39,10 +39,7 @@ interface DiscordScoringUpdate {
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const omniSeason = await getOmniSeason(OMNI_YEAR);
   if (!omniSeason) {
@@ -218,10 +215,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const sports = await getActiveSports();
 

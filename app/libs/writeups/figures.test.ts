@@ -15,7 +15,7 @@ import { loader as poolSeasonPage } from '~/routes/games.spread-pool.standings.$
 import { truncateDB } from '~/utils/vitest';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: vi.fn().mockResolvedValue({ id: 'me' }) },
+  requireUser: vi.fn().mockResolvedValue({ id: 'me' }),
 }));
 
 const YEAR = 2026;

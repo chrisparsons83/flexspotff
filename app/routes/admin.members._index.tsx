@@ -4,13 +4,10 @@ import { Link } from '~/components/ui/link';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { getUsersIncludingMerged } from '~/models/user.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(currentUser);
+  await requireAdmin(request);
 
   const users = await getUsersIncludingMerged();
 

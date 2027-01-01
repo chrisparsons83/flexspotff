@@ -7,17 +7,14 @@ import { deleteCommand, deployCommands, getCommands } from '~/../bot/utils';
 import { Button } from '~/components/ui/button';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { envSchema } from '~/utils/helpers';
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   // The admin layout only requires an editor, and layout loaders do not guard
   // child actions, so this has to check for admin itself. Without it these
   // buttons deploy and delete live Discord commands for anyone who finds them.
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const env = envSchema.parse(process.env);
 
@@ -50,10 +47,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const env = envSchema.parse(process.env);
 

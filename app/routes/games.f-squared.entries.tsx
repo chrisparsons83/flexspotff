@@ -20,7 +20,7 @@ import type { League } from '~/models/league.server';
 import { getLeaguesByYear } from '~/models/league.server';
 import { getCurrentSeason } from '~/models/season.server';
 import { getTeamsInSeason } from '~/models/team.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import { shuffleArray } from '~/utils/helpers';
 import type { RouteHandle } from '~/utils/route-handle';
 
@@ -53,9 +53,7 @@ function convertExistingEntryToInitialFormState(
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   let currentSeason = await getCurrentSeason();
   if (!currentSeason) {
@@ -119,9 +117,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   let currentSeason = await getCurrentSeason();
   if (!currentSeason) {

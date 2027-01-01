@@ -21,14 +21,11 @@ import {
   createOmniSportEventPoints,
   updateOmniSportEventPoints,
 } from '~/models/omnisporteventpoints.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { OMNI_YEAR } from '~/utils/constants';
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const omniSeason = await getOmniSeason(OMNI_YEAR);
   if (!omniSeason) {
@@ -109,10 +106,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const sportEvents = await getOmniSportEvents();
 

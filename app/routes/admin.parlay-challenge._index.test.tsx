@@ -19,9 +19,6 @@ vi.mock('~/libs/admin-alerts.server', () => ({
   postAdminAlert: vi.fn(),
 }));
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/libs/syncs.server');
@@ -89,10 +86,7 @@ describe('admin.parlay-challenge action', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-06T12:00:00Z'));
     process.env.SPREADS_API_KEY = 'test-key';
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      mockAdmin as never,
-    );
-    vi.mocked(auth.requireAdmin).mockReturnValue(true);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
     vi.mocked(nflGameModel.getKickedOffNflWeeks).mockResolvedValue(new Set());
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       year: 2026,
@@ -395,9 +389,7 @@ describe('admin.parlay-challenge week picker', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      mockAdmin as never,
-    );
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       year: 2026,
     } as never);

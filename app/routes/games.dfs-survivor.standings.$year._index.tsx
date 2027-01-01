@@ -9,13 +9,11 @@ import { Section } from '~/components/ui/section';
 import { prisma } from '~/db.server';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import { getUsersByIds } from '~/models/user.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import { assignCompetitionRanks } from '~/utils/rank';
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  await requireUser(request);
 
   const year = Number(params.year);
 

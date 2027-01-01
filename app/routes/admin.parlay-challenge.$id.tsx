@@ -17,7 +17,7 @@ import {
   updateParlayLineResults,
 } from '~/models/parlayline.server';
 import { getParlayWeek, updateParlayWeek } from '~/models/parlayweek.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 const HAND_RESULTS = ['WON', 'LOST', 'PUSH', 'VOID'] as const;
 type HandResult = (typeof HAND_RESULTS)[number];
@@ -32,10 +32,7 @@ const isHandResult = (value: unknown): value is HandResult =>
   HAND_RESULTS.includes(value as HandResult);
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const parlayWeek = params.id ? await getParlayWeek(params.id) : null;
   if (!parlayWeek) throw new Response('No such week', { status: 404 });
@@ -68,10 +65,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const parlayWeek = params.id ? await getParlayWeek(params.id) : null;
   if (!parlayWeek) throw new Response('No such week', { status: 404 });

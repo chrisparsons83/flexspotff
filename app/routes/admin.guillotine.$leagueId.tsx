@@ -23,7 +23,7 @@ import {
   matchSleeperOwnerToUser,
 } from '~/models/sleeperUser.server';
 import { getUser, getUsers } from '~/models/user.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { createMemberSuggester } from '~/utils/names';
 
 type ActionResult = {
@@ -43,10 +43,7 @@ const zAssign = z.object({
 });
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const league = await getGuillotineLeagueById(params.leagueId ?? '');
   if (!league) throw new Response('League not found', { status: 404 });
@@ -198,10 +195,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const [league, members] = await Promise.all([
     getGuillotineLeagueWithTeams(params.leagueId ?? ''),

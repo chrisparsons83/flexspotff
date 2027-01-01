@@ -7,9 +7,6 @@ import * as userMergeModel from '~/models/userMerge.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/models/user.server');
@@ -83,9 +80,7 @@ const postForm = (fields: Record<string, string>) =>
 describe('admin.members.merge', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // @ts-expect-error - Mocking narrower type (User) than actual (User | null)
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(mockUser);
-    vi.mocked(auth.requireAdmin).mockReturnValue(true);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockUser);
     vi.mocked(userModel.getUsers).mockResolvedValue([]);
     vi.mocked(userMergeModel.findDuplicateCandidates).mockResolvedValue([]);
     vi.mocked(userMergeModel.getMergedUsersWithLeftovers).mockResolvedValue([]);
@@ -94,13 +89,10 @@ describe('admin.members.merge', () => {
   });
 
   it('requires an admin on the loader', async () => {
-    await loader({
-      request: new Request('http://test/admin/members/merge'),
-      params: {},
-      context: {},
-    } as LoaderFunctionArgs);
+    const request = new Request('http://test/admin/members/merge');
+    await loader({ request, params: {}, context: {} } as LoaderFunctionArgs);
 
-    expect(auth.requireAdmin).toHaveBeenCalledWith(mockUser);
+    expect(auth.requireAdmin).toHaveBeenCalledWith(request);
   });
 
   it('requires an admin on the action', async () => {
@@ -112,7 +104,9 @@ describe('admin.members.merge', () => {
       canonicalId: 'canon',
     });
 
-    expect(auth.requireAdmin).toHaveBeenCalledWith(mockUser);
+    expect(auth.requireAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
 
   it('previews without merging anything', async () => {

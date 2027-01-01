@@ -7,7 +7,7 @@ import { prisma } from '~/db.server';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import type { User } from '~/models/user.server';
 import { getUsersByIds } from '~/models/user.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -29,9 +29,7 @@ type LoaderData = {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  await requireUser(request);
 
   const year = Number(params.year);
   const week = Number(params.week);

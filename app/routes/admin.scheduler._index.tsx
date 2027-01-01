@@ -14,7 +14,7 @@ import {
   getScheduledJobRuns,
   getSleeperCallsPastWeek,
 } from '~/models/scheduledJobRun.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { getScheduler } from '~/services/scheduler.server';
 import { cronToHuman } from '~/utils/cron';
 import { SCHEDULED_JOBS } from '~/utils/jobs';
@@ -26,10 +26,7 @@ type ActionData = {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const action = formData.get('_action');
@@ -60,10 +57,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   // Straight from the registry - listing jobs shouldn't need to construct a
   // Bree instance inside the web server.

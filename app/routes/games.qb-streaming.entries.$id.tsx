@@ -19,15 +19,13 @@ import {
   updateQBSelection,
 } from '~/models/qbselection.server';
 import { getQBStreamingWeek } from '~/models/qbstreamingweek.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = { title: 'My Entry' };
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const qbStreamingWeekId = params.id;
   if (!qbStreamingWeekId) throw new Error('Missing streaming week id');
@@ -139,9 +137,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const id = params.id;
   if (!id) throw new Error(`No QB streaming week ID found`);

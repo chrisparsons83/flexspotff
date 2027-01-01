@@ -37,8 +37,8 @@ import { graphQLClient } from '~/services/sleeperGraphql.server';
 import { truncateDB } from '~/utils/vitest';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: vi.fn() },
   requireAdmin: vi.fn(),
+  requireUser: vi.fn(),
 }));
 
 /**
@@ -302,9 +302,10 @@ beforeAll(async () => {
       },
     });
   }
-  vi.mocked(auth.authenticator.isAuthenticated).mockImplementation(
+  vi.mocked(auth.requireAdmin).mockImplementation(
     async () => signedIn as never,
   );
+  vi.mocked(auth.requireUser).mockImplementation(async () => signedIn as never);
 
   // Week 18 of the regular season, already played, with one long hit that
   // belongs on the regular season board only.

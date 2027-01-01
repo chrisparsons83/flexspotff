@@ -10,9 +10,6 @@ import * as auth from '~/services/auth.server';
 import * as helpers from '~/utils/helpers';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/libs/syncs.server');
@@ -57,10 +54,7 @@ const postForm = (fields: Record<string, string>) => {
 describe('admin.locks-challenge action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      mockAdmin as never,
-    );
-    vi.mocked(auth.requireAdmin).mockReturnValue(true);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       year: 2025,
     } as never);

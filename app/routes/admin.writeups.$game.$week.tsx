@@ -37,7 +37,7 @@ import { getCurrentSeason } from '~/models/season.server';
 import { getSettingValues } from '~/models/siteSetting.server';
 import { getUsers } from '~/models/user.server';
 import { writeupNamedMembers, writeupStage } from '~/models/writeup.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
 import type { RouteHandle } from '~/utils/route-handle';
 
@@ -66,10 +66,7 @@ async function findWeek(params: LoaderFunctionArgs['params']) {
 export const action = async ({ params, request }: ActionFunctionArgs) => {
   // The admin layout only requires an editor, and layout loaders do not guard
   // child actions, so this has to check for admin itself.
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  const user = await requireAdmin(request);
 
   const { key } = await findWeek(params);
   const formData = await request.formData();
@@ -108,10 +105,7 @@ const embedPreviews = (
   }));
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const { key, figures, picks } = await findWeek(params);
   const { label, channelSetting } = WRITEUP_GAMES[key.game];

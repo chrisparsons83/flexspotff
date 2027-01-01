@@ -28,13 +28,10 @@ import {
   getD12LeagueById,
 } from '~/models/d12league.server';
 import { getD12SeasonById } from '~/models/d12season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const seasonId = params.seasonId;
   if (!seasonId) throw new Error('Missing season ID');
@@ -149,10 +146,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const seasonId = params.seasonId;
   if (!seasonId) throw new Error('Missing season ID');

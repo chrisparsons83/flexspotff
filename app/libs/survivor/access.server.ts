@@ -1,4 +1,4 @@
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 
 /**
  * Survivor pages are for members: anyone logged in with Discord. It has to
@@ -6,7 +6,5 @@ import { authenticator } from '~/services/auth.server';
  * loader alongside its parent's.
  */
 export async function requireSurvivorAccess(request: Request) {
-  return authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  return requireUser(request);
 }

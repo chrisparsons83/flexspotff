@@ -24,7 +24,7 @@ import {
   getWaiverReportsByYear,
   getWaiverTransactions,
 } from '~/models/waiver.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import type { Leagues } from '~/utils/constants';
 import { isLeagueName } from '~/utils/constants';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
@@ -40,12 +40,9 @@ const getSeasonLeagues = async (year: number) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
   // The admin layout only requires an editor and does not guard child actions,
   // so guard here as well as in the loader.
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const action = formData.get('_action');
@@ -95,10 +92,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const url = new URL(request.url);
   const season = await getCurrentSeason();

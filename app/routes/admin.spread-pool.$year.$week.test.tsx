@@ -9,9 +9,6 @@ import * as seasonModel from '~/models/season.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/models/nflgame.server');
@@ -99,10 +96,7 @@ const postForm = (fields: Record<string, string>) => {
 describe('admin.spread-pool.$year.$week action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      mockAdmin as never,
-    );
-    vi.mocked(auth.requireAdmin).mockReturnValue(true);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       year: 2025,
     } as never);

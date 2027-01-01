@@ -167,6 +167,15 @@ authenticator.use(
   ),
 );
 
+/**
+ * The member making this request, or a redirect to log in.
+ *
+ * The role helpers below build on it. All of them are async, so a call without
+ * an `await` protects nothing.
+ */
+export const requireUser = (request: Request): Promise<User> =>
+  authenticator.isAuthenticated(request, { failureRedirect: '/login' });
+
 export const isAdmin = (user: User) => {
   if (process.env.FORCE_ADMIN === 'on') {
     return true;
@@ -182,16 +191,14 @@ export const isAdmin = (user: User) => {
 const noAccess = (who: string) =>
   new Response(`This page is for ${who}.`, { status: 403 });
 
-export const requireAdmin = (user: User) => {
-  if (process.env.FORCE_ADMIN === 'on') {
-    return true;
-  }
+export const requireAdmin = async (request: Request): Promise<User> => {
+  const user = await requireUser(request);
 
   if (!isAdmin(user)) {
     throw noAccess('the site’s admins');
   }
 
-  return true;
+  return user;
 };
 
 export const isPodcastEditor = (user: User) => {
@@ -206,22 +213,26 @@ export const isPodcastEditor = (user: User) => {
   return user.discordRoles.includes(SERVER_DISCORD_PODCAST_ADMIN_ROLE_ID);
 };
 
-export const requirePodcastEditor = (user: User) => {
+export const requirePodcastEditor = async (request: Request): Promise<User> => {
+  const user = await requireUser(request);
+
   if (!isPodcastEditor(user)) {
     throw noAccess('podcast editors');
   }
 
-  return true;
+  return user;
 };
 
 export const isEditor = (user: User) => {
   return isAdmin(user) || isPodcastEditor(user);
 };
 
-export const requireEditor = (user: User) => {
+export const requireEditor = async (request: Request): Promise<User> => {
+  const user = await requireUser(request);
+
   if (!isEditor(user)) {
     throw noAccess('admins and podcast editors');
   }
 
-  return true;
+  return user;
 };

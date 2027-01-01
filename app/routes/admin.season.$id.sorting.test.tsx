@@ -9,7 +9,6 @@ import * as settingModel from '~/models/siteSetting.server';
 import * as discordPosting from '~/utils/discord-posting';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: vi.fn() },
   requireAdmin: vi.fn(),
 }));
 vi.mock('../../bot/utils');

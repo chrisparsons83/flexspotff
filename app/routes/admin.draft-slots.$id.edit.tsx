@@ -15,7 +15,7 @@ import { Link } from '~/components/ui/link';
 import { Section } from '~/components/ui/section';
 import { getDraftSlot, updateDraftSlot } from '~/models/draftSlot.server';
 import { getSeasons } from '~/models/season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { isSuccessWithMessage, isErrorResponse } from '~/utils/types';
 
 const draftSlotSchema = z.object({
@@ -24,10 +24,7 @@ const draftSlotSchema = z.object({
 });
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const { id } = params;
   if (!id) {
@@ -69,10 +66,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const { id } = params;
   if (!id) {

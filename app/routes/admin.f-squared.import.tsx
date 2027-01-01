@@ -27,7 +27,7 @@ import {
   handleSheetNameAction,
 } from '~/libs/sheet-names.server';
 import { getUsers } from '~/models/user.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 const TEAMS_TAB = 'Fantasy Team Scores';
 
@@ -88,10 +88,7 @@ const preview = (source: Source) =>
 export const action = async ({ request }: ActionFunctionArgs) => {
   // The admin layout only requires an editor, and layout loaders do not guard
   // child actions, so this has to check for admin itself.
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(currentUser);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const fail = (message: string) =>
@@ -138,10 +135,7 @@ const forPage = (history: HistoryPreview) => ({
 });
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(currentUser);
+  await requireAdmin(request);
 
   const url = new URL(request.url);
   const year = Number(url.searchParams.get('year')) || IMPORTABLE_YEARS[0];

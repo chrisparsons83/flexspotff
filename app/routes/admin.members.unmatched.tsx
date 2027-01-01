@@ -20,7 +20,7 @@ import {
   matchSleeperOwnerToUser,
 } from '~/models/sleeperUser.server';
 import { getUser, getUsers } from '~/models/user.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { createMemberSuggester } from '~/utils/names';
 
 const zFormData = z.object({
@@ -31,10 +31,7 @@ const zFormData = z.object({
 export const action = async ({ request }: ActionFunctionArgs) => {
   // The admin layout only requires an editor, and layout loaders do not guard
   // child actions, so this has to check for admin itself.
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(currentUser);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const parsedFormData = zFormData.safeParse({
@@ -95,10 +92,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(currentUser);
+  await requireAdmin(request);
 
   const currentSeason = await getCurrentSeason();
   if (!currentSeason) {

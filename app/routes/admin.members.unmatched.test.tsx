@@ -10,9 +10,6 @@ import * as userModel from '~/models/user.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/libs/league-sync.server');
@@ -89,8 +86,7 @@ const actionArgs = (formData: Record<string, string>) => {
 describe('Admin unmatched Sleeper users', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // @ts-expect-error - Mocking narrower type (User) than actual (User | null)
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(mockUser);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockUser);
     vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
       id: 'season-1',
       createdAt: new Date('2024-01-01'),
@@ -114,7 +110,7 @@ describe('Admin unmatched Sleeper users', () => {
 
       await loader(loaderArgs);
 
-      expect(auth.requireAdmin).toHaveBeenCalledWith(mockUser);
+      expect(auth.requireAdmin).toHaveBeenCalledWith(loaderArgs.request);
     });
 
     it('requires an admin on the action', async () => {
@@ -122,9 +118,10 @@ describe('Admin unmatched Sleeper users', () => {
       // actions, so this route has to check for itself.
       vi.mocked(userModel.getUser).mockResolvedValue(null);
 
-      await action(actionArgs({ sleeperOwnerID: 'owner-1', userId: 'user-1' }));
+      const args = actionArgs({ sleeperOwnerID: 'owner-1', userId: 'user-1' });
+      await action(args);
 
-      expect(auth.requireAdmin).toHaveBeenCalledWith(mockUser);
+      expect(auth.requireAdmin).toHaveBeenCalledWith(args.request);
     });
   });
 
