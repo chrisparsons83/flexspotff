@@ -2,16 +2,13 @@ import type { LoaderFunctionArgs } from '@remix-run/node';
 import { typedjson, useTypedLoaderData } from 'remix-typedjson';
 import EntryWeeks from '~/components/layout/games/EntryWeeks';
 import { getPoolWeeksByYear } from '~/models/poolweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { requireUser } from '~/services/auth.server';
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await requireUser(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const poolWeeks = await getPoolWeeksByYear(currentSeason.year);
 

@@ -20,6 +20,16 @@ export async function getCurrentSeason() {
 }
 
 /**
+ * The current season, for a page or action that is nothing without one: a 404
+ * before the first season is set up, rather than a crash.
+ */
+export async function requireCurrentSeason(): Promise<Season> {
+  const season = await getCurrentSeason();
+  if (!season) throw new Response('No season set up yet', { status: 404 });
+  return season;
+}
+
+/**
  * The leagues whose season is still being played: this year's, until their
  * title game has been decided or the season's last week is over.
  *

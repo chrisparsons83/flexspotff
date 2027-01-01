@@ -22,7 +22,7 @@ import {
   getPoolWeekByYearAndWeek,
   updatePoolWeek,
 } from '~/models/poolweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { requireAdmin } from '~/services/auth.server';
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
@@ -103,10 +103,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   await requireAdmin(request);
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const week = Number(params.week);
 

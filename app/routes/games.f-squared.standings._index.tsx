@@ -5,15 +5,14 @@ import {
   getFSquaredYears,
   getStandingsForYear,
 } from '~/models/fsquared.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = { title: 'Standings' };
 
 /** This season's standings, which may have no entries yet. */
 export const loader = async () => {
-  const season = await getCurrentSeason();
-  if (!season) throw new Response('No season set up yet', { status: 404 });
+  const season = await requireCurrentSeason();
   const [results, years] = await Promise.all([
     getStandingsForYear(season.year),
     getFSquaredYears(),

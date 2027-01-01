@@ -14,7 +14,7 @@ import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { getSleeperLeagueUsers } from '~/libs/league-sync.server';
 import { getUnmatchedTeams } from '~/libs/members/unmatched.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import {
   getSleeperUserByOwnerId,
   matchSleeperOwnerToUser,
@@ -94,10 +94,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await requireAdmin(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const [leagues, members] = await Promise.all([
     getUnmatchedTeams(currentSeason.year),

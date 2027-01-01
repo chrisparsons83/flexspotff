@@ -21,7 +21,7 @@ import {
   getLocksGamePicksByUserAndLocksWeek,
 } from '~/models/locksgamepicks.server';
 import { getLocksWeek } from '~/models/locksweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { requireUser } from '~/services/auth.server';
 import { getLocksWeekCutoff, isLocksWeekLocked } from '~/utils/locks';
 import type { RouteHandle } from '~/utils/route-handle';
@@ -32,10 +32,7 @@ export const handle: RouteHandle = { title: 'My Entry' };
 export const action = async ({ params, request }: ActionFunctionArgs) => {
   const user = await requireUser(request);
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  await requireCurrentSeason();
 
   const locksWeekId = params.id;
   if (!locksWeekId) throw new Error(`No locks week ID set`);
@@ -211,10 +208,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const user = await requireUser(request);
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  await requireCurrentSeason();
 
   const locksWeekId = params.id;
   if (!locksWeekId) throw new Error(`No locks week ID set`);

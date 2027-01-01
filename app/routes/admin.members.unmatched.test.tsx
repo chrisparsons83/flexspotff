@@ -87,7 +87,7 @@ describe('Admin unmatched Sleeper users', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(auth.requireAdmin).mockResolvedValue(mockUser);
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       id: 'season-1',
       createdAt: new Date('2024-01-01'),
       updatedAt: new Date('2024-01-01'),

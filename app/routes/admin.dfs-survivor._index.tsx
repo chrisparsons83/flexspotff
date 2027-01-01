@@ -24,7 +24,7 @@ import {
 } from '~/libs/side-games/dfs-survivor.server';
 import { getDfsSurvivorWeekByYearAndWeek } from '~/models/dfssurvivorweek.server';
 import { getCurrentNflWeek } from '~/models/nflgame.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { requireAdmin } from '~/services/auth.server';
 
 type WeekWithEntries = DFSSurvivorUserWeek & {
@@ -45,12 +45,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
   const _action = formData.get('_action');
 
-  if (_action === 'createNewWeek') {
-    const currentSeason = await getCurrentSeason();
-    if (!currentSeason) {
-      throw new Error('No active season currently');
-    }
-  } else if (_action === 'scoreWeek') {
+  if (_action === 'scoreWeek') {
     const weekNumberString = formData.get('weekNumber');
     const yearString = formData.get('year');
     const id = formData.get('id');
@@ -79,10 +74,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     return typedjson({ message });
   } else if (_action === 'syncPlayerScores') {
-    const currentSeason = await getCurrentSeason();
-    if (!currentSeason) {
-      throw new Error('No active season currently');
-    }
+    const currentSeason = await requireCurrentSeason();
 
     const currentWeek = await getCurrentNflWeek(currentSeason.year, new Date());
     if (!currentWeek) {
@@ -107,10 +99,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await requireAdmin(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   try {
     // Get unique weeks by grouping and taking the first record for each week

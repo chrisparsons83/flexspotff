@@ -34,7 +34,7 @@ import {
   updateParlayWeek,
   writeParlayWeekLines,
 } from '~/models/parlayweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { requireAdmin } from '~/services/auth.server';
 import { SUPER_BOWL_WEEK } from '~/utils/nfl-weeks';
 
@@ -45,10 +45,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const action = formData.get('_action');
 
   if (action === 'createNewWeek') {
-    let currentSeason = await getCurrentSeason();
-    if (!currentSeason) {
-      throw new Error('No active season currently');
-    }
+    const currentSeason = await requireCurrentSeason();
 
     // Any week of a board the season has can be made.
     const newWeek = Number(formData.get('newWeekNumber'));
@@ -208,10 +205,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await requireAdmin(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const now = new Date();
   const [parlayWeeks, newest, kickedOff, upcoming] = await Promise.all([

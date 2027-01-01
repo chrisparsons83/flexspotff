@@ -22,17 +22,14 @@ import {
   getQBStreamingWeeks,
   getQBStreamingYears,
 } from '~/models/qbstreamingweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { cn } from '~/utils';
 import { assertSeasonHasDataOrIsCurrent } from '~/utils/standings';
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const year = Number(params.year);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const [qbStreamingWeeks, qbSelections, years] = await Promise.all([
     getQBStreamingWeeks(year),

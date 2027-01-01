@@ -97,7 +97,7 @@ describe('admin.spread-pool.$year.$week action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2025,
     } as never);
     vi.mocked(poolWeekModel.getPoolWeekByYearAndWeek).mockResolvedValue(

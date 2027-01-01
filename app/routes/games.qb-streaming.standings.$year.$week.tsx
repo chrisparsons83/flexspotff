@@ -11,7 +11,7 @@ import {
   getQBStreamingWeeks,
   getQBStreamingYears,
 } from '~/models/qbstreamingweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -19,10 +19,7 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const year = Number(params.year || currentSeason.year);
   const week = Number(params.week || '1');

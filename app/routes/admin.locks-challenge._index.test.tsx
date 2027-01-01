@@ -55,7 +55,7 @@ describe('admin.locks-challenge action', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2025,
     } as never);
     vi.mocked(locksWeekModel.getNewestLocksWeekForYear).mockResolvedValue(null);
