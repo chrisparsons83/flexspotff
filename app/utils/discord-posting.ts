@@ -6,8 +6,8 @@
  * enough to start posting from it.
  *
  * bot/utils.ts enforces this for the messages and roles sent through it. Check
- * it yourself where you post any other way, as /waiver-report does, or where
- * you would otherwise report or record something as posted.
+ * it yourself where you post any other way, or where you would otherwise report
+ * or record something as posted, as /waiver-report does.
  */
 export const isDiscordPostingOn = () =>
   process.env.NODE_ENV === 'production' && process.env.DISCORD_POSTING === 'on';

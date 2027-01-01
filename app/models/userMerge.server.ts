@@ -209,8 +209,8 @@ const MERGE_TABLES = [
     table: 'omniUserTeam',
     label: 'Omni teams',
     select: { seasonId: true },
-    // A member has one Omni team per season, so a second one would be silently
-    // ignored rather than merged.
+    // A member has one Omni team per season. No database constraint, but a
+    // second one would list them twice in the standings.
     slotOf: (row: { seasonId: string }) => row.seasonId,
     stayingReason: 'already has an Omni team that season',
   },
