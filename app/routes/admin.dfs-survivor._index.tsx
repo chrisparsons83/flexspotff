@@ -1,9 +1,4 @@
-import type {
-  DFSSurvivorUserWeek,
-  Season,
-  DFSSurvivorUserEntry,
-  Player,
-} from '@prisma/client';
+import type { DFSSurvivorUserWeek, Season } from '@prisma/client';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from '@remix-run/node';
 import { Form } from '@remix-run/react';
 import {
@@ -15,45 +10,33 @@ import Alert from '~/components/ui/Alert';
 import { Button } from '~/components/ui/button';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
-import { prisma } from '~/db.server';
 import { syncPlayerWeekScores } from '~/libs/dfs-survivor/player-week-scores.server';
 import { DFS_SURVIVOR_LAST_WEEK } from '~/libs/dfs-survivor/slots';
 import {
   revertDfsSurvivorWeek,
   scoreDfsSurvivorWeek,
 } from '~/libs/side-games/dfs-survivor.server';
-import { getDfsSurvivorWeekByYearAndWeek } from '~/models/dfssurvivorweek.server';
+import {
+  getDfsSurvivorWeekByYearAndWeek,
+  getDfsSurvivorWeeksByYear,
+} from '~/models/dfssurvivorweek.server';
 import { getCurrentNflWeek } from '~/models/nflgame.server';
-import { getCurrentSeason } from '~/models/season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
-
-type WeekWithEntries = DFSSurvivorUserWeek & {
-  entries: (DFSSurvivorUserEntry & {
-    player: Player;
-  })[];
-};
+import { requireCurrentSeason } from '~/models/season.server';
+import { requireAdmin } from '~/services/auth.server';
 
 type LoaderData = {
-  dfsSurvivorWeeks: WeekWithEntries[];
+  dfsSurvivorWeeks: DFSSurvivorUserWeek[];
   currentSeason: Season;
 };
 
 // If the below fields do not exist, it is safe to assume they are 0.
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const _action = formData.get('_action');
 
-  if (_action === 'createNewWeek') {
-    const currentSeason = await getCurrentSeason();
-    if (!currentSeason) {
-      throw new Error('No active season currently');
-    }
-  } else if (_action === 'scoreWeek') {
+  if (_action === 'scoreWeek') {
     const weekNumberString = formData.get('weekNumber');
     const yearString = formData.get('year');
     const id = formData.get('id');
@@ -82,10 +65,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     return typedjson({ message });
   } else if (_action === 'syncPlayerScores') {
-    const currentSeason = await getCurrentSeason();
-    if (!currentSeason) {
-      throw new Error('No active season currently');
-    }
+    const currentSeason = await requireCurrentSeason();
 
     const currentWeek = await getCurrentNflWeek(currentSeason.year, new Date());
     if (!currentWeek) {
@@ -108,52 +88,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   try {
-    // Get unique weeks by grouping and taking the first record for each week
-    const dfsSurvivorWeeks = await prisma.dFSSurvivorUserWeek.findMany({
-      where: {
-        year: currentSeason.year,
-      },
-      include: {
-        entries: {
-          include: {
-            player: true,
-          },
-        },
-      },
-      orderBy: {
-        week: 'desc',
-      },
-    });
-
-    // Filter to get only one record per week (take the first one since they should all have the same isScored status now)
-    const uniqueWeeks = dfsSurvivorWeeks.reduce((acc, week) => {
-      if (!acc.find(w => w.week === week.week)) {
-        // For each unique week, get ALL entries from ALL users for that week
-        const allEntriesForWeek = dfsSurvivorWeeks
-          .filter(w => w.week === week.week)
-          .flatMap(w => w.entries);
-
-        acc.push({
-          ...week,
-          entries: allEntriesForWeek,
-        });
-      }
-      return acc;
-    }, [] as typeof dfsSurvivorWeeks);
+    // Every member has a row for each week, and all of a week's rows are scored
+    // together, so the first one speaks for the week.
+    const byWeek = new Map<number, DFSSurvivorUserWeek>();
+    for (const week of await getDfsSurvivorWeeksByYear(currentSeason.year)) {
+      if (!byWeek.has(week.week)) byWeek.set(week.week, week);
+    }
 
     return typedjson<LoaderData>({
-      dfsSurvivorWeeks: uniqueWeeks,
+      dfsSurvivorWeeks: [...byWeek.values()].sort((a, b) => b.week - a.week),
       currentSeason,
     });
   } catch (error) {
@@ -181,7 +129,7 @@ export default function AdminDfsSurvivorIndex() {
         </p>
       </Form>
       <Table headers={['Week', 'Scored', 'Actions']}>
-        {dfsSurvivorWeeks.map((week: WeekWithEntries) => (
+        {dfsSurvivorWeeks.map(week => (
           <tr key={week.id}>
             <td>{week.week}</td>
             <td>{week.isScored ? 'Yes' : 'No'}</td>

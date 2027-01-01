@@ -14,7 +14,7 @@ import { Section } from '~/components/ui/section';
 import { createOmniPlayer } from '~/models/omniplayer.server';
 import { getAllOmniSeasons } from '~/models/omniseason.server';
 import { getActiveSports } from '~/models/omnisport.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 // Define ActionData types and type guards
 type SuccessActionData = { successMessage: string };
@@ -34,10 +34,7 @@ function isSuccessData(data: any): data is SuccessActionData {
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   // Fetch seasons and sports in parallel
   const [omniSeasons, omniSports] = await Promise.all([
@@ -49,10 +46,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const displayName = formData.get('displayName');

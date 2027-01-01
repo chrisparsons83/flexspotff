@@ -11,7 +11,9 @@ import {
   getQBStreamingWeeks,
   getQBStreamingYears,
 } from '~/models/qbstreamingweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
+import { requireNumberParam } from '~/utils/number-params';
+import { assignCompetitionRanks } from '~/utils/rank';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -19,13 +21,10 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  await requireCurrentSeason();
 
-  const year = Number(params.year || currentSeason.year);
-  const week = Number(params.week || '1');
+  const year = requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   const [streamingWeeks, years] = await Promise.all([
     getQBStreamingWeeks(year),
@@ -38,9 +37,9 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 
   const qbSelections = await getQBSelectionsByWeek(streamingWeek.id);
 
-  const rankings: QBStreamingStandingsRow[] = [];
+  const scores: QBStreamingStandingsRow[] = [];
   for (const qbSelection of qbSelections) {
-    rankings.push({
+    scores.push({
       discordName: qbSelection.user.discordName,
       discordUsername: qbSelection.user.discordUsername,
       pointsScored:
@@ -50,16 +49,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     });
   }
 
-  rankings.sort((a, b) => b.pointsScored - a.pointsScored);
-
-  const rankingScoreArray = rankings.map(ranking => ranking.pointsScored);
-
-  for (let i = 0; i < rankings.length; i++) {
-    rankings[i].rank =
-      rankingScoreArray.findIndex(
-        rankingScore => rankingScore === rankings[i].pointsScored,
-      ) + 1;
-  }
+  scores.sort((a, b) => b.pointsScored - a.pointsScored);
+  const rankings = assignCompetitionRanks(scores, score => score.pointsScored);
 
   // How many picked each quarterback on a list, counting a pick only once
   // its game has kicked off, as the rows below do.

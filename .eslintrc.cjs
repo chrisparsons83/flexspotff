@@ -1,3 +1,34 @@
+// `no-restricted-syntax` is one rule, and an override that sets it replaces
+// whatever an earlier one set for the same file. So each list of selectors is
+// kept here, and the overrides below combine the ones a file needs.
+
+// Sleeper calls go through app/libs/sleeper so each one is counted per job run
+// (#239 measures the savings) and retried the same way.
+const noDirectSleeperCalls = [
+  'Literal[value=/api\\.sleeper\\.(app|com)|sleeper\\.com.graphql/]',
+  'TemplateElement[value.raw=/api\\.sleeper\\.(app|com)|sleeper\\.com.graphql/]',
+].map(selector => ({
+  selector,
+  message:
+    'Call Sleeper through app/libs/sleeper (sleeperFetch or a wrapper in api.server.ts) so the call is counted.',
+}));
+
+// A login check written out by hand is where a role check gets forgotten.
+const noHandWrittenLoginCheck = [
+  {
+    selector:
+      'CallExpression[callee.property.name="isAuthenticated"] Property[key.name="failureRedirect"][value.value="/login"]',
+    message:
+      'Use requireUser, requireAdmin, requireEditor or requirePodcastEditor from ~/services/auth.server.',
+  },
+];
+
+const SLEEPER_FILES = [
+  'app/libs/sleeper/**',
+  'app/services/sleeperGraphql.server.ts',
+];
+const TEST_FILES = ['**/*.test.ts', '**/*.test.tsx'];
+
 /**
  * @type {import('@types/eslint').Linter.BaseConfig}
  */
@@ -25,24 +56,44 @@ module.exports = {
   },
   overrides: [
     {
-      // Sleeper calls go through app/libs/sleeper so each one is counted per
-      // job run (#239 measures the savings) and retried the same way.
       files: ['**/*.ts', '**/*.tsx'],
-      excludedFiles: [
-        'app/libs/sleeper/**',
-        'app/services/sleeperGraphql.server.ts',
-      ],
       rules: {
         'no-restricted-syntax': [
           'error',
-          ...[
-            'Literal[value=/api\\.sleeper\\.(app|com)|sleeper\\.com.graphql/]',
-            'TemplateElement[value.raw=/api\\.sleeper\\.(app|com)|sleeper\\.com.graphql/]',
-          ].map(selector => ({
-            selector,
-            message:
-              'Call Sleeper through app/libs/sleeper (sleeperFetch or a wrapper in api.server.ts) so the call is counted.',
-          })),
+          ...noDirectSleeperCalls,
+          ...noHandWrittenLoginCheck,
+        ],
+      },
+    },
+    {
+      files: ['app/services/auth.server.ts', ...TEST_FILES],
+      rules: { 'no-restricted-syntax': ['error', ...noDirectSleeperCalls] },
+    },
+    {
+      files: SLEEPER_FILES,
+      excludedFiles: TEST_FILES,
+      rules: { 'no-restricted-syntax': ['error', ...noHandWrittenLoginCheck] },
+    },
+    {
+      // Exempt from both lists.
+      files: ['app/libs/sleeper/**/*.test.ts'],
+      rules: { 'no-restricted-syntax': 'off' },
+    },
+    {
+      files: ['app/routes/**/*.ts', 'app/routes/**/*.tsx'],
+      excludedFiles: TEST_FILES,
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                group: ['**/db.server'],
+                message:
+                  'Put the query in app/models so other code can reuse it.',
+              },
+            ],
+          },
         ],
       },
     },

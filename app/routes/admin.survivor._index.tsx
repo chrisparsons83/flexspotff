@@ -14,7 +14,6 @@ import { Input } from '~/components/ui/input';
 import { Link } from '~/components/ui/link';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
-import { prisma } from '~/db.server';
 import { suggestFromSleeperHandles } from '~/libs/survivor/suggest';
 import {
   addSleeperSurvivorPool,
@@ -26,13 +25,14 @@ import {
   getSleeperNamesOfMembers,
   getSurvivorPoolById,
   getSurvivorPoolsForAdmin,
+  getUnmatchedYahooSurvivorEntries,
 } from '~/models/survivor.server';
 import { getUser, getUsers } from '~/models/user.server';
 import {
   getYahooUserByGuid,
   matchYahooGuidToUser,
 } from '~/models/yahooUser.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { createMemberSuggester } from '~/utils/names';
 
 type ActionResult = {
@@ -55,10 +55,7 @@ const zMatchYahoo = z.object({
 export const action = async ({ request }: ActionFunctionArgs) => {
   // The admin layout only requires an editor, and layout loaders do not guard
   // child actions, so this has to check for admin itself.
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
 
@@ -173,23 +170,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const [pools, unmatchedYahoo, members, handles] = await Promise.all([
     getSurvivorPoolsForAdmin(),
-    prisma.survivorEntry.findMany({
-      where: { yahooGuid: { not: null }, userId: null },
-      select: {
-        yahooGuid: true,
-        displayName: true,
-        entryName: true,
-        pool: { select: { year: true, name: true } },
-      },
-      orderBy: { pool: { year: 'asc' } },
-    }),
+    getUnmatchedYahooSurvivorEntries(),
     getUsers(),
     getSleeperNamesOfMembers(),
   ]);

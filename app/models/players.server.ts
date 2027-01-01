@@ -75,3 +75,21 @@ export async function getPlayersOnNflTeams(teamIds: string[]) {
     select: { id: true, fullName: true, currentNFLTeamId: true },
   });
 }
+
+export async function getPlayersWithTeamsByIds(ids: Player['id'][]) {
+  return prisma.player.findMany({
+    where: { id: { in: ids } },
+    include: { currentNFLTeam: true },
+  });
+}
+
+/** Every player at these positions who is on an NFL team, with that team. */
+export async function getRosteredPlayersByPositions(positions: string[]) {
+  return prisma.player.findMany({
+    where: {
+      position: { in: positions },
+      currentNFLTeamId: { not: null },
+    },
+    include: { currentNFLTeam: true },
+  });
+}

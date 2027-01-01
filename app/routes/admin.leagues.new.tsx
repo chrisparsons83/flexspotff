@@ -7,7 +7,7 @@ import { Input } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { getLeagueInfo } from '~/libs/sleeper/api.server';
 import { createLeague } from '~/models/league.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 type ActionData = {
   formError?: string;
@@ -20,10 +20,7 @@ type ActionData = {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const url = formData.get('url');
@@ -63,10 +60,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   return {};
 };

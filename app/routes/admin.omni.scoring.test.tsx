@@ -8,7 +8,6 @@ import * as sportModel from '~/models/omnisport.server';
 import * as settingModel from '~/models/siteSetting.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: vi.fn() },
   requireAdmin: vi.fn(),
 }));
 vi.mock('../../bot/utils');

@@ -11,9 +11,10 @@ import {
   computeD12Leaderboard,
   getD12WeekScoresBySeasonYear,
 } from '~/models/d12weekscore.server';
+import { requireNumberParam } from '~/utils/number-params';
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
+  const year = requireNumberParam(params.year, 'Season not found');
   const allYears = await getAllD12SeasonYears();
   if (!allYears.includes(year)) {
     throw new Response('Season not found', { status: 404 });

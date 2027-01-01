@@ -1,4 +1,4 @@
-import type { ActionFunctionArgs } from '@remix-run/node';
+import type { ActionFunctionArgs, LoaderFunctionArgs } from '@remix-run/node';
 import { Form, useNavigation } from '@remix-run/react';
 import { useEffect, useRef } from 'react';
 import { typedjson, useTypedActionData } from 'remix-typedjson';
@@ -10,7 +10,7 @@ import { Input } from '~/components/ui/input';
 import { Section } from '~/components/ui/section';
 import { createOrUpdateSleeperUser } from '~/models/sleeperUser.server';
 import { createUser } from '~/models/user.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 const zFormData = z.object({
   discordName: z.string(),
@@ -19,10 +19,7 @@ const zFormData = z.object({
 });
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(currentUser);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const discordName = formData.get('discordName');
@@ -49,6 +46,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     },
     { headers: { 'x-superjson': 'true' } },
   );
+};
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  await requireAdmin(request);
+  return null;
 };
 
 export default function MembersAdd() {

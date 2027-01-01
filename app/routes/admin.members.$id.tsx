@@ -17,7 +17,7 @@ import {
   getSleeperOwnerIdsByUserId,
 } from '~/models/sleeperUser.server';
 import { getUser } from '~/models/user.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 enum AdminMembersEditOptions {
   Add = 'add',
@@ -25,10 +25,7 @@ enum AdminMembersEditOptions {
 }
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const sleeperOwnerID = formData.get('sleeperOwnerID');
@@ -90,10 +87,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(currentUser);
+  await requireAdmin(request);
 
   if (!params.id) {
     throw new Error('Error building page.');

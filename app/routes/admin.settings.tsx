@@ -24,7 +24,7 @@ import {
   sharedSettingKeys,
   SITE_SETTINGS,
 } from '~/models/siteSetting.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
 import type { RouteHandle } from '~/utils/route-handle';
 import { timeAgo } from '~/utils/scheduler-health';
@@ -40,10 +40,7 @@ type ActionData = {
 export const action = async ({ request }: ActionFunctionArgs) => {
   // The admin layout only requires an editor, and layout loaders do not guard
   // child actions, so this has to check for admin itself.
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  const user = await requireAdmin(request);
 
   const formData = await request.formData();
   const key = formData.get('key');
@@ -118,10 +115,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const saved = await getSettings();
   const now = new Date();

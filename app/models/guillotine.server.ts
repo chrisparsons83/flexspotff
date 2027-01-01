@@ -25,6 +25,14 @@ export async function getGuillotineLeagueById(id: string) {
   return prisma.guillotineLeague.findUnique({ where: { id } });
 }
 
+/** A league and the year it was played, for the header of its pages. */
+export async function getGuillotineLeagueWithYear(id: string) {
+  return prisma.guillotineLeague.findUnique({
+    where: { id },
+    include: { season: { select: { year: true } } },
+  });
+}
+
 /** A league with its teams in finishing order, survivors first. */
 export async function getGuillotineLeagueWithTeams(id: string) {
   return prisma.guillotineLeague.findUnique({

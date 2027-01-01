@@ -33,7 +33,7 @@ import {
   getTeamGameMultiweekTotals,
   getTeamGameMultiweekTotalsSeparated,
 } from '~/models/teamgame.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 type CupMappingOptions = {
   label: string;
@@ -89,10 +89,7 @@ export const action = async ({
   params,
   request,
 }: ActionFunctionArgs): Promise<TypedJsonResponse<ActionData>> => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const cupId = params.id;
   if (!cupId) throw new Error('Missing cup id');
@@ -254,10 +251,7 @@ export const action = async ({
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const id = params.id;
   if (!id) throw new Error('Missing ID');

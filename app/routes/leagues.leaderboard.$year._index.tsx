@@ -7,10 +7,11 @@ import {
   getTeamGameYearlyTotals,
 } from '~/models/teamgame.server';
 import { FIRST_YEAR } from '~/utils/constants';
+import { requireNumberParam } from '~/utils/number-params';
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  if (!Number.isInteger(year) || year < FIRST_YEAR) {
+  const year = requireNumberParam(params.year, 'Season not found');
+  if (year < FIRST_YEAR) {
     throw new Response('Season not found', { status: 404 });
   }
 

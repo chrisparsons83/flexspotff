@@ -18,9 +18,9 @@ import {
 } from '~/models/fsquared.server';
 import type { League } from '~/models/league.server';
 import { getLeaguesByYear } from '~/models/league.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { getTeamsInSeason } from '~/models/team.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import { shuffleArray } from '~/utils/helpers';
 import type { RouteHandle } from '~/utils/route-handle';
 
@@ -53,14 +53,9 @@ function convertExistingEntryToInitialFormState(
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const leagues = await getLeaguesByYear(currentSeason.year);
   const formData = await request.formData();
@@ -119,14 +114,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   // Get teams
   const teams = await getTeamsInSeason(currentSeason.year);

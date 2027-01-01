@@ -6,9 +6,7 @@ import type { User } from '~/models/user.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
+  requireUser: vi.fn(),
 }));
 vi.mock('~/models/profile/access.server');
 
@@ -24,9 +22,7 @@ const runLoader = () =>
 describe('me loader', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      member as never,
-    );
+    vi.mocked(auth.requireUser).mockResolvedValue(member as never);
   });
 
   it('sends the member to their own profile', async () => {

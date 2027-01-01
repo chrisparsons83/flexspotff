@@ -1,10 +1,10 @@
 import type { LoaderFunctionArgs } from '@remix-run/node';
 import { useTypedLoaderData } from 'remix-typedjson';
-import { z } from 'zod';
 import OmniDraftBoard from '~/components/layout/omni/OmniDraftBoard';
 import { BoardWidthToggle } from '~/components/ui/draft-board';
 import { Section } from '~/components/ui/section';
 import { getOmniSeason } from '~/models/omniseason.server';
+import { requireNumberParam } from '~/utils/number-params';
 import { type RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -13,9 +13,9 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = z.string().parse(params.year);
+  const year = requireNumberParam(params.year, 'No Omni that year');
 
-  const season = await getOmniSeason(Number(year));
+  const season = await getOmniSeason(year);
   if (!season) {
     throw new Response('No Omni that year', { status: 404 });
   }

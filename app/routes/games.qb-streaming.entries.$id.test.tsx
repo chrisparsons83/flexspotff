@@ -10,9 +10,7 @@ import * as auth from '~/services/auth.server';
 
 // Mock all dependencies
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
+  requireUser: vi.fn(),
 }));
 vi.mock('~/models/qbstreamingweek.server');
 vi.mock('~/models/qbselection.server');
@@ -58,10 +56,8 @@ describe('QB Streaming Entries Action', () => {
     vi.clearAllMocks();
     vi.setSystemTime(now);
 
-    // Default auth mock - isAuthenticated returns Promise<User | null>
-    // In tests we mock it to always return User (successful auth)
-    // @ts-expect-error - Mocking narrower type (User) than actual (User | null) for test clarity
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(mockUser);
+    // Every test is logged in unless it says otherwise.
+    vi.mocked(auth.requireUser).mockResolvedValue(mockUser);
   });
 
   afterAll(async () => {

@@ -18,6 +18,7 @@ import {
 } from '~/models/guillotine.server';
 import { getPlayersBySleepersIds } from '~/models/players.server';
 import { cn } from '~/utils';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -27,8 +28,8 @@ export const handle: RouteHandle = {
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   await requireGuillotineAccess(request);
 
-  const week = Number(params.week);
-  if (!Number.isInteger(week) || week < 1 || week > GUILLOTINE_FINAL_WEEK) {
+  const week = requireNumberParam(params.week, 'No such week');
+  if (week < 1 || week > GUILLOTINE_FINAL_WEEK) {
     throw new Response('No such week', { status: 404 });
   }
 

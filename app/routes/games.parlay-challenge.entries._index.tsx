@@ -3,18 +3,13 @@ import { typedjson, useTypedLoaderData } from 'remix-typedjson';
 import EntryWeeks from '~/components/layout/games/EntryWeeks';
 import { weekLabel } from '~/libs/parlay/standings';
 import { getParlayWeeksByYear } from '~/models/parlayweek.server';
-import { getCurrentSeason } from '~/models/season.server';
-import { authenticator } from '~/services/auth.server';
+import { requireCurrentSeason } from '~/models/season.server';
+import { requireUser } from '~/services/auth.server';
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  await requireUser(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const parlayWeeks = await getParlayWeeksByYear(currentSeason.year);
 

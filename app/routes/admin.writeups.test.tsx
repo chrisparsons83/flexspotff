@@ -19,7 +19,6 @@ import { SERVER_DISCORD_PODCAST_ADMIN_ROLE_ID } from '~/utils/constants';
 import * as discordPosting from '~/utils/discord-posting';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: vi.fn() },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/libs/writeups/figures.server');
@@ -68,7 +67,7 @@ const args = (
 describe('admin writeups routes', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue({
+    vi.mocked(auth.requireAdmin).mockResolvedValue({
       id: 'admin',
       discordRoles: [],
     } as never);
@@ -104,7 +103,7 @@ describe('admin writeups routes', () => {
     process.env.FORCE_ADMIN = 'off';
     const real = await vi.importActual<typeof auth>('~/services/auth.server');
     vi.mocked(auth.requireAdmin).mockImplementation(real.requireAdmin);
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue({
+    vi.spyOn(real.authenticator, 'isAuthenticated').mockResolvedValue({
       id: 'editor',
       discordRoles: [SERVER_DISCORD_PODCAST_ADMIN_ROLE_ID],
     } as never);

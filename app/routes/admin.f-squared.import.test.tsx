@@ -9,9 +9,6 @@ import * as userModel from '~/models/user.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/libs/f-squared/history-import.server', async () => {
@@ -98,15 +95,14 @@ const importForm = (overrides: Record<string, string> = {}) => ({
 describe('admin.f-squared.import', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    // @ts-expect-error - Mocking narrower type (User) than actual (User | null)
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(mockUser);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockUser);
     vi.mocked(userModel.getUsers).mockResolvedValue([]);
   });
 
   it('checks for an admin before doing anything', async () => {
-    vi.mocked(auth.requireAdmin).mockImplementation(() => {
-      throw new Response('Forbidden', { status: 403 });
-    });
+    vi.mocked(auth.requireAdmin).mockRejectedValue(
+      new Response('Forbidden', { status: 403 }),
+    );
 
     await expect(
       action(actionArgs({ _action: 'createStub', name: 'Tre Duce' })),

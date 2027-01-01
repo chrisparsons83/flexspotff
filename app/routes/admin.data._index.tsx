@@ -28,8 +28,8 @@ import {
 import { getFeatureFlags, setFeatureFlag } from '~/models/featureFlag.server';
 import { getLeagues } from '~/models/league.server';
 import { createNflTeams } from '~/models/nflteam.server';
-import { getCurrentSeason } from '~/models/season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireCurrentSeason } from '~/models/season.server';
+import { requireAdmin } from '~/services/auth.server';
 import { FIRST_YEAR } from '~/utils/constants';
 import { FEATURE_FLAGS, isFeatureFlagKey } from '~/utils/featureFlags';
 
@@ -45,19 +45,13 @@ type ActionData = {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const action = formData.get('_action');
   const year = Number(formData.get('year'));
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   switch (action) {
     case 'setFeatureFlag': {
@@ -239,15 +233,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No current season');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   return { currentSeason, featureFlags: await getFeatureFlags() };
 };

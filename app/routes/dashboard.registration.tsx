@@ -22,8 +22,8 @@ import {
   getRegistrationCountByYear,
   registerWithDraftPreferences,
 } from '~/models/registration.server';
-import { getCurrentSeason } from '~/models/season.server';
-import { authenticator } from '~/services/auth.server';
+import { getCurrentSeason, requireCurrentSeason } from '~/models/season.server';
+import { requireUser } from '~/services/auth.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = { title: 'Registration' };
@@ -62,9 +62,7 @@ function parseSelectedSlotIds(
 export const action = async ({
   request,
 }: ActionFunctionArgs): Promise<Response | ActionData> => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const currentSeason = await getCurrentSeason();
   if (!currentSeason) {
@@ -151,14 +149,9 @@ export const action = async ({
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const registration = await getRegistrationByUserAndYear(
     user.id,

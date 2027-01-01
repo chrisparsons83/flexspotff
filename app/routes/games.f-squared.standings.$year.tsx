@@ -6,6 +6,7 @@ import {
   getFSquaredYears,
   getStandingsForYear,
 } from '~/models/fsquared.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -13,10 +14,7 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  if (!Number.isInteger(year)) {
-    throw new Response('Not found', { status: 404 });
-  }
+  const year = requireNumberParam(params.year, 'No F² that year');
 
   const [results, years] = await Promise.all([
     getStandingsForYear(year),

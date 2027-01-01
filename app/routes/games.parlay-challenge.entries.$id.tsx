@@ -37,7 +37,7 @@ import {
   getParlayLinesByIds,
 } from '~/models/parlayline.server';
 import { getParlayWeek } from '~/models/parlayweek.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import { cn } from '~/utils';
 import type { RouteHandle } from '~/utils/route-handle';
 import { getCurrentTime } from '~/utils/time';
@@ -48,9 +48,7 @@ const error = (message: string) =>
   typedjson({ status: 'error' as const, message });
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const parlayWeekId = params.id;
   if (!parlayWeekId) throw new Error(`No parlay week ID set`);
@@ -146,9 +144,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const parlayWeekId = params.id;
   if (!parlayWeekId) throw new Error(`No parlay week ID set`);

@@ -26,21 +26,16 @@ import {
   createPoolWeekMissed,
   getPoolWeekMissedByUserAndYear,
 } from '~/models/poolweekmissed.server';
-import { getCurrentSeason } from '~/models/season.server';
-import { authenticator } from '~/services/auth.server';
+import { requireCurrentSeason } from '~/models/season.server';
+import { requireUser } from '~/services/auth.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = { title: 'My Entry' };
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const poolWeekId = params.id;
   if (!poolWeekId) throw new Response('Week not found', { status: 404 });
@@ -164,14 +159,9 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const poolWeekId = params.id;
   if (!poolWeekId) throw new Response('Week not found', { status: 404 });

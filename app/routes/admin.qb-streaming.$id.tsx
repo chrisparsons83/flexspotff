@@ -24,13 +24,10 @@ import {
   removeQBStreamingWeekOptionByAdmin,
   restoreQBStreamingWeekOptions,
 } from '~/models/qbstreamingweekoption.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const qbStreamingWeekId = params.id;
   if (!qbStreamingWeekId) throw new Error(`Missing QB streaming week ID`);
@@ -122,10 +119,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const qbStreamingWeekId = params.id;
   if (!qbStreamingWeekId) throw new Error(`Missing QB streaming week ID`);

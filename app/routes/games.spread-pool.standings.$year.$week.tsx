@@ -14,6 +14,8 @@ import {
 import { getPoolWeekMissedTotalByUserAndYearAndWeek } from '~/models/poolweekmissed.server';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import { getUsersByIds } from '~/models/user.server';
+import { requireNumberParam } from '~/utils/number-params';
+import { assignCompetitionRanks } from '~/utils/rank';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -21,8 +23,8 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  const week = Number(params.week);
+  const year = requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   // Get this week
   const currentWeek = await getPoolWeekByYearAndWeek(year, week);
@@ -51,18 +53,11 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     amountWonLoss.sort((a, b) => b._sum.resultWonLoss! - a._sum.resultWonLoss!);
   }
 
-  const sortingOrderForRanks = amountWonLoss.map(
-    amount => amount._sum.resultWonLoss,
+  // A null total counts as 0, as it does in the sort above.
+  const standings = assignCompetitionRanks(
+    amountWonLoss,
+    result => result._sum.resultWonLoss ?? 0,
   );
-  const userIdToRankMap: Map<string, number> = new Map();
-  for (const result of amountWonLoss) {
-    userIdToRankMap.set(
-      result.userId,
-      sortingOrderForRanks.findIndex(
-        total => result._sum.resultWonLoss === total,
-      ) + 1,
-    );
-  }
 
   // Get users that have made bets = we can't do this in the query because prisma doesn't allow
   // including on an aggregation. I guess we could write a raw query but I want to avoid that.
@@ -77,9 +72,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   ]);
 
   return typedjson({
-    amountWonLoss,
+    standings,
     users,
-    userIdToRankMap,
     weeklyPicks,
     weeks: poolWeeks.map(poolWeek => poolWeek.weekNumber),
     years,
@@ -89,23 +83,15 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 };
 
 export default function SpreadPoolWeekStandings() {
-  const {
-    amountWonLoss,
-    users,
-    userIdToRankMap,
-    weeklyPicks,
-    year,
-    week,
-    weeks,
-    years,
-  } = useTypedLoaderData<typeof loader>();
+  const { standings, users, weeklyPicks, year, week, weeks, years } =
+    useTypedLoaderData<typeof loader>();
 
-  const entries = amountWonLoss.flatMap(result => {
+  const entries = standings.flatMap(result => {
     const user = users.find(candidate => candidate.id === result.userId);
     return user
       ? [
           spreadPoolStandingsEntry({
-            rank: userIdToRankMap.get(result.userId),
+            rank: result.rank,
             user,
             poolGameWonLoss: result,
             initialBudget: 0,

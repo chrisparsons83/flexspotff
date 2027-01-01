@@ -17,24 +17,18 @@ import {
   getPoolWeekByYearAndWeek,
   getPoolWeeksByYear,
 } from '~/models/poolweek.server';
-import { getCurrentSeason } from '~/models/season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireCurrentSeason } from '~/models/season.server';
+import { requireAdmin } from '~/services/auth.server';
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const action = formData.get('_action');
 
   switch (action) {
     case 'createNewWeek': {
-      let currentSeason = await getCurrentSeason();
-      if (!currentSeason) {
-        throw new Error('No active season currently');
-      }
+      const currentSeason = await requireCurrentSeason();
 
       // Get max week of season, then add one
       const latestWeek = await getNewestPoolWeekForYear(currentSeason.year);
@@ -84,15 +78,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
   const poolWeeks = await getPoolWeeksByYear(currentSeason.year);
 

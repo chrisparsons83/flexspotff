@@ -7,9 +7,6 @@ import * as userModel from '~/models/user.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/models/sleeperUser.server');
@@ -40,9 +37,11 @@ const mockAdmin: User = {
 
 const mockMember: User = { ...mockAdmin, id: 'member-1', discordName: 'Panda' };
 
+const request = new Request('http://test/admin/members/member-1');
+
 const runLoader = () =>
   loader({
-    request: new Request('http://test/admin/members/member-1'),
+    request,
     params: { id: 'member-1' },
     context: {},
   } as unknown as LoaderFunctionArgs);
@@ -50,9 +49,7 @@ const runLoader = () =>
 describe('admin.members.$id loader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // @ts-expect-error - Mocking narrower type (User) than actual (User | null)
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(mockAdmin);
-    vi.mocked(auth.requireAdmin).mockReturnValue(true);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin);
     vi.mocked(userModel.getUser).mockResolvedValue(mockMember);
     vi.mocked(sleeperUserModel.getSleeperOwnerIdsByUserId).mockResolvedValue(
       [],
@@ -62,10 +59,10 @@ describe('admin.members.$id loader', () => {
   it('requires an admin, checking the requester rather than the member', async () => {
     await runLoader();
 
-    // The loader's own `user` is the member being edited, so the requester has
-    // to be looked up separately - passing the wrong one here would let any
-    // member's page authorize itself.
-    expect(auth.requireAdmin).toHaveBeenCalledWith(mockAdmin);
+    // The loader's own `user` is the member being edited, so the check has to
+    // be made on the request - passing the member here would let any member's
+    // page authorize itself.
+    expect(auth.requireAdmin).toHaveBeenCalledWith(request);
   });
 
   it('loads the member and their Sleeper IDs', async () => {
@@ -77,11 +74,11 @@ describe('admin.members.$id loader', () => {
   });
 
   it('does not read the member when authorization fails', async () => {
-    vi.mocked(auth.requireAdmin).mockImplementation(() => {
-      throw new Response('This page is for the site’s admins.', {
+    vi.mocked(auth.requireAdmin).mockRejectedValue(
+      new Response('This page is for the site’s admins.', {
         status: 403,
-      });
-    });
+      }),
+    );
 
     await expect(runLoader()).rejects.toMatchObject({ status: 403 });
     expect(userModel.getUser).not.toHaveBeenCalled();

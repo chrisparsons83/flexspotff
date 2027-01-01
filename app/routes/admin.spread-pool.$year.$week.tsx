@@ -22,18 +22,16 @@ import {
   getPoolWeekByYearAndWeek,
   updatePoolWeek,
 } from '~/models/poolweek.server';
-import { getCurrentSeason } from '~/models/season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireCurrentSeason } from '~/models/season.server';
+import { requireAdmin } from '~/services/auth.server';
+import { requireNumberParam } from '~/utils/number-params';
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   // Get pool week data
-  const weekNumber = Number(params.week);
-  const year = Number(params.year);
+  const weekNumber = requireNumberParam(params.week, 'No such week');
+  const year = requireNumberParam(params.year, 'No such week');
   const poolWeek = await getPoolWeekByYearAndWeek(year, weekNumber);
   if (!poolWeek) {
     throw new Error(`This week hasn't been created.`);
@@ -104,17 +102,13 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
-  let currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Error('No active season currently');
-  }
+  const currentSeason = await requireCurrentSeason();
 
-  const week = Number(params.week);
+  // The page is always the current season's, whatever year the address has.
+  requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   // Get pool week
   const poolWeek = await getPoolWeekByYearAndWeek(currentSeason.year, week);

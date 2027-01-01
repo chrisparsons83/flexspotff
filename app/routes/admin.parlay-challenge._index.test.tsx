@@ -19,9 +19,6 @@ vi.mock('~/libs/admin-alerts.server', () => ({
   postAdminAlert: vi.fn(),
 }));
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
   requireAdmin: vi.fn(),
 }));
 vi.mock('~/libs/syncs.server');
@@ -89,12 +86,9 @@ describe('admin.parlay-challenge action', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-06T12:00:00Z'));
     process.env.SPREADS_API_KEY = 'test-key';
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      mockAdmin as never,
-    );
-    vi.mocked(auth.requireAdmin).mockReturnValue(true);
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
     vi.mocked(nflGameModel.getKickedOffNflWeeks).mockResolvedValue(new Set());
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2026,
     } as never);
     vi.mocked(parlayWeekModel.getNewestParlayWeekForYear).mockResolvedValue(
@@ -167,7 +161,7 @@ describe('admin.parlay-challenge action', () => {
   });
 
   it('will not create a playoff week from 2027, or a week 18, but will create week 17', async () => {
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2027,
     } as never);
     vi.mocked(parlayWeekModel.getParlayWeekByYearAndWeek).mockResolvedValue(
@@ -395,10 +389,8 @@ describe('admin.parlay-challenge week picker', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      mockAdmin as never,
-    );
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(auth.requireAdmin).mockResolvedValue(mockAdmin as never);
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2026,
     } as never);
   });
@@ -411,7 +403,7 @@ describe('admin.parlay-challenge week picker', () => {
   });
 
   it('offers only weeks with a game still to play, starting at the first', async () => {
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2027,
     } as never);
     const played = Array.from({ length: 14 }, (_, i) => i + 1);
@@ -422,7 +414,7 @@ describe('admin.parlay-challenge week picker', () => {
   });
 
   it('has nothing left to make once the 2027 regular season is played', async () => {
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2027,
     } as never);
     const played = Array.from({ length: 18 }, (_, i) => i + 1);
@@ -433,7 +425,7 @@ describe('admin.parlay-challenge week picker', () => {
   });
 
   it('offers no week 18 once 2027 week 17 is made', async () => {
-    vi.mocked(seasonModel.getCurrentSeason).mockResolvedValue({
+    vi.mocked(seasonModel.requireCurrentSeason).mockResolvedValue({
       year: 2027,
     } as never);
     const played = Array.from({ length: 16 }, (_, i) => i + 1);

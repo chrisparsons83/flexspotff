@@ -12,6 +12,7 @@ import {
   getNewestWeekTeamGameByYear,
   getTeamGamesByYearAndWeek,
 } from '~/models/teamgame.server';
+import { requireNumberParam } from '~/utils/number-params';
 import { assignCompetitionRanks } from '~/utils/rank';
 import type { RouteHandle } from '~/utils/route-handle';
 
@@ -20,11 +21,8 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  const week = Number(params.week);
-  if (!Number.isInteger(year) || !Number.isInteger(week)) {
-    throw new Response('Week not found', { status: 404 });
-  }
+  const year = requireNumberParam(params.year, 'Week not found');
+  const week = requireNumberParam(params.week, 'Week not found');
 
   const leaderboard = await getTeamGamesByYearAndWeek(year, week);
 

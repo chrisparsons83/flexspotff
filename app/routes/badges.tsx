@@ -9,7 +9,7 @@ import {
   makeSideGameBadge,
   type Badge,
 } from '~/models/profile/badges';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = { title: 'Badges' };
@@ -24,7 +24,7 @@ export const handle: RouteHandle = { title: 'Badges' };
  * Members-only, to match the profiles it is reached from.
  */
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticator.isAuthenticated(request, { failureRedirect: '/login' });
+  await requireUser(request);
   return null;
 };
 

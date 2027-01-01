@@ -5,13 +5,10 @@ import { Link } from '~/components/ui/link';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { getEpisodes } from '~/models/episode.server';
-import { authenticator, requirePodcastEditor } from '~/services/auth.server';
+import { requirePodcastEditor } from '~/services/auth.server';
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const currentUser = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requirePodcastEditor(currentUser);
+  await requirePodcastEditor(request);
 
   const episodes = await getEpisodes();
 

@@ -30,7 +30,7 @@ import { getRegistrationsByYear } from '~/models/registration.server';
 import { getSeasonById } from '~/models/season.server';
 import type { LeagueSettingValues } from '~/models/siteSetting.server';
 import { getLeagueSettings, getSetting } from '~/models/siteSetting.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { cn } from '~/utils';
 import type { Leagues } from '~/utils/constants';
 import { SERVER_DISCORD_ID, leagueEmbedColor } from '~/utils/constants';
@@ -365,10 +365,7 @@ async function assignLeagueRoles(
 }
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const seasonId = params.id;
   if (!seasonId) {
@@ -395,10 +392,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const formData = await request.formData();
   const actionType = formData.get('actionType');

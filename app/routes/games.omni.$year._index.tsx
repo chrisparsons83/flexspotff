@@ -3,9 +3,10 @@ import { useLoaderData } from '@remix-run/react';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { getOmniSeason, getOmniStandings } from '~/models/omniseason.server';
+import { requireNumberParam } from '~/utils/number-params';
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
+  const year = requireNumberParam(params.year, 'No Omni that year');
   const seasonResults = await getOmniSeason(year);
   if (!seasonResults) {
     throw new Response('No Omni that year', { status: 404 });

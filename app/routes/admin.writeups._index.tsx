@@ -11,13 +11,10 @@ import {
 } from '~/libs/writeups/games';
 import { getWriteupOverview } from '~/libs/writeups/weeks.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const season = await getCurrentSeason();
   return typedjson({

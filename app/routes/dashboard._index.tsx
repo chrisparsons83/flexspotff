@@ -11,12 +11,10 @@ import {
 } from '~/libs/dashboard/week';
 import { getMemberWeek } from '~/libs/dashboard/week.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
   const season = await getCurrentSeason();
   return typedjson(
     season ? await getMemberWeek(user.id, season) : { rows: [] },

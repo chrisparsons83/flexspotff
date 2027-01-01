@@ -3,11 +3,15 @@ import { typedjson, useTypedLoaderData } from 'remix-typedjson';
 import { dfsSurvivorStandingsEntry } from '~/components/layout/dfs-survivor/DfsSurvivorStandingsRow';
 import StandingsSection from '~/components/layout/games/StandingsSection';
 import LeaderboardTable from '~/components/layout/leaderboard/LeaderboardTable';
-import { prisma } from '~/db.server';
+import {
+  getDfsSurvivorWeeksWithEntries,
+  getScoredDfsSurvivorWeekNumbers,
+} from '~/models/dfssurvivorweek.server';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import type { User } from '~/models/user.server';
 import { getUsersByIds } from '~/models/user.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -29,41 +33,19 @@ type LoaderData = {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  await requireUser(request);
 
-  const year = Number(params.year);
-  const week = Number(params.week);
+  const year = requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
-  // Get max week for navigation (still use scored weeks for navigation)
-  const scoredWeeksForMaxWeek = await prisma.dFSSurvivorUserWeek.findMany({
-    where: {
-      year,
-      isScored: true,
-    },
-    orderBy: { week: 'desc' },
-  });
-
-  const weeks = [...new Set(scoredWeeksForMaxWeek.map(row => row.week))];
+  // The scored weeks are for navigation.
+  const weeks = await getScoredDfsSurvivorWeekNumbers(year);
   const years = await sideGameYears('dfsSurvivor');
 
   // Get all week entries for the specified week (scored or unscored)
-  const weekEntries = await prisma.dFSSurvivorUserWeek.findMany({
-    where: {
-      year,
-      week,
-    },
-    include: {
-      entries: {
-        include: {
-          player: true,
-        },
-      },
-    },
-  });
+  const weekEntries = await getDfsSurvivorWeeksWithEntries(year, week);
 
-  if (!weekEntries || weekEntries.length === 0) {
+  if (weekEntries.length === 0) {
     return typedjson<LoaderData>({
       totalPoints: [],
       users: [],

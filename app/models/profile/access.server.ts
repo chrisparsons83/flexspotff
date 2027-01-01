@@ -2,7 +2,7 @@ import { redirect } from '@remix-run/node';
 import { prisma } from '~/db.server';
 import { isFeatureEnabled } from '~/models/featureFlag.server';
 import type { User } from '~/models/user.server';
-import { authenticator, isAdmin } from '~/services/auth.server';
+import { isAdmin, requireUser } from '~/services/auth.server';
 
 /**
  * Profiles are admin-only until the memberProfiles flag is switched on from the
@@ -23,9 +23,7 @@ export async function canViewProfiles(user: User | null): Promise<boolean> {
  * so nothing hints at a feature that has not launched.
  */
 export async function requireProfileAccess(request: Request): Promise<User> {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   if (!(await canViewProfiles(user))) {
     throw new Response('Not found', { status: 404 });

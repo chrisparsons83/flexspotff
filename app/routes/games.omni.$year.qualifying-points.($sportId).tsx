@@ -8,12 +8,14 @@ import { Table } from '~/components/ui/table';
 import { getPlayersAndAssociatedPick } from '~/models/omniplayer.server';
 import { getOmniSeason } from '~/models/omniseason.server';
 import { getOmniSportEvents } from '~/models/omnisportevent.server';
+import { requireNumberParam } from '~/utils/number-params';
+import { assignCompetitionRanks } from '~/utils/rank';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = { title: 'Qualifying Points' };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
+  const year = requireNumberParam(params.year, 'No Omni that year');
 
   const seasonResults = await getOmniSeason(year);
   if (!seasonResults) {
@@ -52,22 +54,14 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       return acc;
     }, new Map<string, number>());
 
-  const rankedQualifyingPoints = Array.from(qualifyingPointsMap.values()).sort(
-    (a, b) => b - a,
-  );
-
-  const pointsLeaderboard = Array.from(qualifyingPointsMap.entries())
+  const totals = Array.from(qualifyingPointsMap.entries())
     .map(([playerId, points]) => {
       const player = players.find(player => player.id === playerId);
       if (!player) {
         throw new Error('Player not found');
       }
 
-      return {
-        rank: rankedQualifyingPoints.findIndex(rank => rank === points) + 1,
-        player,
-        points,
-      };
+      return { player, points };
     })
     .sort((a, b) => {
       if (a.points < b.points) {
@@ -78,6 +72,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
         return a.player.displayName.localeCompare(b.player.displayName);
       }
     });
+  const pointsLeaderboard = assignCompetitionRanks(
+    totals,
+    ({ points }) => points,
+  );
 
   return { currentSport, pointsLeaderboard, sports, year };
 };

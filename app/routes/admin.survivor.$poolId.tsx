@@ -32,7 +32,7 @@ import {
   getYahooUserByGuid,
   matchYahooGuidToUser,
 } from '~/models/yahooUser.server';
-import { authenticator, requireAdmin } from '~/services/auth.server';
+import { requireAdmin } from '~/services/auth.server';
 import { createMemberSuggester } from '~/utils/names';
 
 type ActionResult = {
@@ -46,10 +46,7 @@ const STALE_MEMBER =
   'That member no longer exists or was merged. Reload the page and pick again.';
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const pool = await getSurvivorPoolById(params.poolId ?? '');
   if (!pool) throw new Response('Pool not found', { status: 404 });
@@ -183,10 +180,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
 };
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-  requireAdmin(user);
+  await requireAdmin(request);
 
   const [pool, members, handles] = await Promise.all([
     getSurvivorPoolWithEntries(params.poolId ?? ''),

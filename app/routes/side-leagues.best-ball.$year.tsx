@@ -11,6 +11,7 @@ import {
   getAllBestBallLeagues,
   getBestBallLeagueByYear,
 } from '~/models/bestball.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -19,9 +20,10 @@ export const handle: RouteHandle = {
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   await requireBestBallAccess(request);
+  const year = requireNumberParam(params.year, 'Season not found');
 
   const [league, allLeagues] = await Promise.all([
-    getBestBallLeagueByYear(Number(params.year)),
+    getBestBallLeagueByYear(year),
     getAllBestBallLeagues(),
   ]);
   if (!league) throw new Response('Season not found', { status: 404 });

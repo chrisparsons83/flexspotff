@@ -5,12 +5,10 @@ import { Link } from '~/components/ui/link';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
 import { getAdminTasks } from '~/libs/admin/home.server';
-import { authenticator, isAdmin } from '~/services/auth.server';
+import { isAdmin, requireEditor } from '~/services/auth.server';
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireEditor(request);
   // Podcast editors see the admin home too, but none of this is theirs.
   if (!(await isAdmin(user))) {
     return typedjson({ isAdmin: false, week: null, tasks: [] });

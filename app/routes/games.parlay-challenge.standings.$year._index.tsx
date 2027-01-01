@@ -7,14 +7,12 @@ import {
 } from '~/components/layout/parlay/ParlayBoard';
 import { PHASE_LABEL, weekLabel } from '~/libs/parlay/standings';
 import { boardParam, parlayBoard } from '~/libs/parlay/standings.server';
+import { requireNumberParam } from '~/utils/number-params';
 
 const BASE = '/games/parlay-challenge/standings';
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  if (!Number.isInteger(year)) {
-    throw new Response('No such season', { status: 404 });
-  }
+  const year = requireNumberParam(params.year, 'No such season');
   return typedjson(await parlayBoard(year, boardParam(request)));
 };
 

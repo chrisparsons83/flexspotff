@@ -15,7 +15,7 @@ import { loader as poolSeasonPage } from '~/routes/games.spread-pool.standings.$
 import { truncateDB } from '~/utils/vitest';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: { isAuthenticated: vi.fn().mockResolvedValue({ id: 'me' }) },
+  requireUser: vi.fn().mockResolvedValue({ id: 'me' }),
 }));
 
 const YEAR = 2026;
@@ -289,14 +289,17 @@ describe('writeup figures', () => {
     const week = await page(poolWeekPage, 2);
     const season = await page(poolSeasonPage);
     type PageData = {
-      amountWonLoss: { userId: string; _sum: { resultWonLoss: number } }[];
-      userIdToRankMap: Map<string, number>;
+      standings: {
+        userId: string;
+        rank: number;
+        _sum: { resultWonLoss: number };
+      }[];
     };
-    const fromPage = ({ amountWonLoss, userIdToRankMap }: PageData) =>
+    const fromPage = ({ standings }: PageData) =>
       summary(
-        amountWonLoss.map(({ userId, _sum }) => ({
+        standings.map(({ userId, rank, _sum }) => ({
           userId,
-          rank: userIdToRankMap.get(userId)!,
+          rank,
           score: _sum.resultWonLoss,
         })),
       );

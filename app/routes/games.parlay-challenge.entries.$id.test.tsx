@@ -8,9 +8,7 @@ import * as parlayWeekModel from '~/models/parlayweek.server';
 import * as auth from '~/services/auth.server';
 
 vi.mock('~/services/auth.server', () => ({
-  authenticator: {
-    isAuthenticated: vi.fn(),
-  },
+  requireUser: vi.fn(),
 }));
 vi.mock('~/models/parlay.server');
 vi.mock('~/models/parlayline.server');
@@ -105,9 +103,7 @@ describe('games.parlay-challenge.entries.$id', () => {
     vi.useFakeTimers();
     // Tuesday morning: every game is still to play.
     vi.setSystemTime(new Date('2026-10-06T14:00:00Z'));
-    vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue(
-      member as never,
-    );
+    vi.mocked(auth.requireUser).mockResolvedValue(member as never);
     vi.mocked(parlayWeekModel.getParlayWeek).mockResolvedValue(openWeek);
     vi.mocked(parlayModel.getParlaysByUserAndWeek).mockResolvedValue([]);
     vi.mocked(parlayLineModel.getOfferedParlayLines).mockResolvedValue([
@@ -331,7 +327,7 @@ describe('games.parlay-challenge.entries.$id', () => {
     });
 
     it('lets another member save it, checking only their own parlays', async () => {
-      vi.mocked(auth.authenticator.isAuthenticated).mockResolvedValue({
+      vi.mocked(auth.requireUser).mockResolvedValue({
         id: 'user-2',
       } as never);
 

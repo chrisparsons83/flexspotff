@@ -9,7 +9,6 @@ import {
 } from '~/components/ui/admin-shell';
 import { PageHeader } from '~/components/ui/page-header';
 import {
-  authenticator,
   isAdmin,
   isPodcastEditor,
   requireEditor,
@@ -26,11 +25,7 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
-
-  requireEditor(user);
+  const user = await requireEditor(request);
 
   const [userIsAdmin, userIsPodcastEditor] = await Promise.all([
     isAdmin(user),

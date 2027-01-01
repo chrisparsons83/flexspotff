@@ -22,17 +22,28 @@ import {
   getQBStreamingWeeks,
   getQBStreamingYears,
 } from '~/models/qbstreamingweek.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { cn } from '~/utils';
+import { requireNumberParam } from '~/utils/number-params';
+import { assignCompetitionRanks } from '~/utils/rank';
 import { assertSeasonHasDataOrIsCurrent } from '~/utils/standings';
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
+/** Most points first, with ties sharing a rank in name order. */
+const rankResults = <T extends QBStreamingStandingsRow>(results: T[]) =>
+  assignCompetitionRanks(
+    [...results].sort((a, b) => {
+      if (a.pointsScored !== b.pointsScored) {
+        return b.pointsScored - a.pointsScored;
+      }
+      return a.discordName.localeCompare(b.discordName);
+    }),
+    result => result.pointsScored,
+  );
 
-  const currentSeason = await getCurrentSeason();
-  if (!currentSeason) {
-    throw new Response('No season set up yet', { status: 404 });
-  }
+export const loader = async ({ params }: LoaderFunctionArgs) => {
+  const year = requireNumberParam(params.year, 'No QB Streaming that year');
+
+  const currentSeason = await requireCurrentSeason();
 
   const [qbStreamingWeeks, qbSelections, years] = await Promise.all([
     getQBStreamingWeeks(year),
@@ -118,23 +129,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       });
     }
 
-    const sortedResults = [...qbStreamingResults].sort((a, b) => {
-      if (a.pointsScored !== b.pointsScored) {
-        return b.pointsScored - a.pointsScored;
-      }
-      return a.discordName.localeCompare(b.discordName);
-    });
-
-    const rankArray = sortedResults.map(result => result.pointsScored);
-    for (let i = 0; i < sortedResults.length; i++) {
-      sortedResults[i].rank =
-        rankArray.findIndex(
-          result => sortedResults[i].pointsScored === result,
-        ) + 1;
-    }
-
     return typedjson({
-      qbStreamingResults: sortedResults,
+      qbStreamingResults: rankResults(qbStreamingResults),
       currentWeekPicks: [],
       year,
       currentSeason,
@@ -174,22 +170,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     }
   }
 
-  const sortedResults = [...qbStreamingResults].sort((a, b) => {
-    if (a.pointsScored !== b.pointsScored) {
-      return b.pointsScored - a.pointsScored;
-    }
-    return a.discordName.localeCompare(b.discordName);
-  });
-
-  const rankArray = sortedResults.map(result => result.pointsScored);
-  for (let i = 0; i < sortedResults.length; i++) {
-    sortedResults[i].rank =
-      rankArray.findIndex(result => sortedResults[i].pointsScored === result) +
-      1;
-  }
-
   return typedjson({
-    qbStreamingResults: sortedResults,
+    qbStreamingResults: rankResults(qbStreamingResults),
     currentWeekPicks,
     year,
     currentSeason,

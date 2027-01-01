@@ -10,12 +10,12 @@ import DfsSurvivorWeekRail from '~/components/layout/dfs-survivor/DfsSurvivorWee
 import { Button } from '~/components/ui/button';
 import { EmptyState } from '~/components/ui/empty-state';
 import { Section } from '~/components/ui/section';
-import { prisma } from '~/db.server';
-import type { PickerPlayer, PlayerUsage } from '~/libs/dfs-survivor/picker';
 import {
-  decoratePickerPlayers,
-  isCurrentDefenseOrNotDefense,
-} from '~/libs/dfs-survivor/picker';
+  type SaveLineupResult,
+  saveDfsSurvivorLineup,
+} from '~/libs/dfs-survivor/lineup.server';
+import type { PickerPlayer, PlayerUsage } from '~/libs/dfs-survivor/picker';
+import { decoratePickerPlayers } from '~/libs/dfs-survivor/picker';
 import {
   getSeasonTotalsByPlayer,
   getWeekProjectionsByPlayer,
@@ -34,13 +34,19 @@ import {
   isDfsSurvivorSlot,
 } from '~/libs/dfs-survivor/slots';
 import { roundPoints } from '~/libs/guillotine/projection';
+import { getDfsSurvivorWeeksForUser } from '~/models/dfssurvivorweek.server';
 import {
   createDfsSurvivorYear,
   getDfsSurvivorYearByUserAndYear,
 } from '~/models/dfssurvivoryear.server';
-import { getCurrentNflWeek, getWeekNflGames } from '~/models/nflgame.server';
+import {
+  getCurrentNflWeek,
+  getKickedOffNflWeeks,
+  getWeekNflGames,
+} from '~/models/nflgame.server';
+import { getRosteredPlayersByPositions } from '~/models/players.server';
 import { getCurrentSeason } from '~/models/season.server';
-import { authenticator } from '~/services/auth.server';
+import { requireUser } from '~/services/auth.server';
 import type { RouteHandle } from '~/utils/route-handle';
 import { getCurrentTime } from '~/utils/time';
 
@@ -97,7 +103,7 @@ type LoaderData =
     }
   | { isOpen: false; currentSeason: Season | null };
 
-type ActionResponse = { message?: string; error?: string };
+type ActionResponse = SaveLineupResult;
 
 /**
  * Reads the eleven slots off a form submission, rejecting anything that isn't a
@@ -117,9 +123,7 @@ function readSubmittedSlots(formData: FormData) {
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const formData = await request.formData();
   const currentTime = getCurrentTime(
@@ -141,218 +145,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return typedjson<ActionResponse>({ error: 'Invalid week' });
   }
 
-  const week = await prisma.dFSSurvivorUserWeek.findUnique({
-    where: {
-      userId_year_week: {
-        userId: user.id,
-        year: currentSeason.year,
-        week: weekNumber,
-      },
-    },
-    include: { entries: true },
+  const result = await saveDfsSurvivorLineup({
+    userId: user.id,
+    year: currentSeason.year,
+    week: weekNumber,
+    slots: readSubmittedSlots(formData),
+    // Players the user explicitly agreed to move out of another week.
+    released: new Set(formData.getAll('release').map(String)),
+    now: currentTime,
   });
-
-  if (!week) {
-    return typedjson<ActionResponse>({ error: 'Week not found' });
-  }
-  if (week.isScored) {
-    return typedjson<ActionResponse>({
-      error: `Week ${weekNumber} has already been scored`,
-    });
-  }
-
-  const submitted = readSubmittedSlots(formData);
-  // Players the user explicitly agreed to move out of another week.
-  const released = new Set(formData.getAll('release').map(String));
-
-  const selectedIds = [...submitted.values()].filter(Boolean);
-
-  // Same player in two slots of the same week.
-  const seen = new Map<string, DfsSurvivorSlot>();
-  for (const [slot, playerId] of submitted) {
-    if (!playerId) continue;
-    const other = seen.get(playerId);
-    if (other) {
-      return typedjson<ActionResponse>({
-        error: `The same player can't fill both ${other} and ${slot}.`,
-      });
-    }
-    seen.set(playerId, slot);
-  }
-
-  const [players, games] = await Promise.all([
-    prisma.player.findMany({
-      where: { id: { in: selectedIds } },
-      include: { currentNFLTeam: true },
-    }),
-    getWeekNflGames(currentSeason.year, weekNumber),
-  ]);
-
-  const playersById = new Map(players.map(player => [player.id, player]));
-  const gameByTeamId = new Map<string, (typeof games)[number]>();
-  for (const game of games) {
-    gameByTeamId.set(game.homeTeamId, game);
-    gameByTeamId.set(game.awayTeamId, game);
-  }
-
-  const existingBySlot = new Map(
-    week.entries.map(entry => [entry.position, entry]),
-  );
-
-  const writes: { slot: DfsSurvivorSlot; playerId: string; gameId: string }[] =
-    [];
-  const clears: DfsSurvivorSlot[] = [];
-
-  for (const [slot, playerId] of submitted) {
-    const existing = existingBySlot.get(slot);
-    const unchanged = existing?.playerId === playerId;
-    if (unchanged) continue;
-
-    // Whatever is being replaced or removed must not have started yet either,
-    // otherwise a locked pick could be swapped out after kickoff.
-    if (existing) {
-      const existingGame = games.find(game => game.id === existing.nflGameId);
-      if (existingGame && existingGame.gameStartTime <= currentTime) {
-        return typedjson<ActionResponse>({
-          error: `${slot} is locked - that game has already started.`,
-        });
-      }
-    }
-
-    if (!playerId) {
-      clears.push(slot);
-      continue;
-    }
-
-    const player = playersById.get(playerId);
-    if (!player?.currentNFLTeam) {
-      return typedjson<ActionResponse>({
-        error: `No current team on file for the player picked at ${slot}.`,
-      });
-    }
-
-    // A page loaded before the picker hid the old OAK defense can still post it.
-    if (!isCurrentDefenseOrNotDefense(player)) {
-      return typedjson<ActionResponse>({
-        error: `${player.fullName} is no longer a current defense. Pick ${player.currentNFLTeam.sleeperId} instead.`,
-      });
-    }
-
-    if (!SLOT_POSITIONS[slot].includes(player.position ?? '')) {
-      return typedjson<ActionResponse>({
-        error: `${player.fullName} is a ${player.position} and can't fill ${slot}.`,
-      });
-    }
-
-    const game = gameByTeamId.get(player.currentNFLTeam.id);
-    if (!game) {
-      return typedjson<ActionResponse>({
-        error: `${player.fullName} is on a bye in week ${weekNumber}.`,
-      });
-    }
-    if (game.gameStartTime <= currentTime) {
-      return typedjson<ActionResponse>({
-        error: `${player.fullName}'s game has already started.`,
-      });
-    }
-
-    writes.push({ slot, playerId, gameId: game.id });
-  }
-
-  if (writes.length === 0 && clears.length === 0) {
-    return typedjson<ActionResponse>({ message: 'No changes to save.' });
-  }
-
-  // A player may only be used once all season. Anything already banked in
-  // another week has to be released first, which the UI asks about explicitly.
-  const elsewhere = await prisma.dFSSurvivorUserEntry.findMany({
-    where: {
-      userId: user.id,
-      year: currentSeason.year,
-      playerId: { in: writes.map(write => write.playerId) },
-      week: { not: weekNumber },
-    },
-    include: { player: true },
-  });
-
-  const blocked = elsewhere.filter(entry => !released.has(entry.playerId));
-  if (blocked.length > 0) {
-    const first = blocked[0];
-    return typedjson<ActionResponse>({
-      error: `${first.player.fullName} is already used in week ${first.week}. Move them here to free up that slot.`,
-    });
-  }
-
-  // A released player's other week must not have kicked off either.
-  for (const entry of elsewhere) {
-    const game = await prisma.nFLGame.findUnique({
-      where: { id: entry.nflGameId },
-      select: { gameStartTime: true },
-    });
-    if (game && game.gameStartTime <= currentTime) {
-      return typedjson<ActionResponse>({
-        error: `${entry.player.fullName} can't be moved - their week ${entry.week} game has already started.`,
-      });
-    }
-  }
-
-  await prisma.$transaction([
-    ...elsewhere.map(entry =>
-      prisma.dFSSurvivorUserEntry.delete({ where: { id: entry.id } }),
-    ),
-    ...clears.map(slot =>
-      prisma.dFSSurvivorUserEntry.deleteMany({
-        where: {
-          userId: user.id,
-          year: currentSeason.year,
-          week: weekNumber,
-          position: slot,
-        },
-      }),
-    ),
-    ...writes.map(write =>
-      prisma.dFSSurvivorUserEntry.upsert({
-        where: {
-          userId_year_week_position: {
-            userId: user.id,
-            year: currentSeason.year,
-            week: weekNumber,
-            position: write.slot,
-          },
-        },
-        update: {
-          playerId: write.playerId,
-          nflGameId: write.gameId,
-          points: 0,
-        },
-        create: {
-          userId: user.id,
-          year: currentSeason.year,
-          week: weekNumber,
-          position: write.slot,
-          playerId: write.playerId,
-          nflGameId: write.gameId,
-          points: 0,
-        },
-      }),
-    ),
-  ]);
-
-  const moved = elsewhere.length
-    ? ` ${elsewhere.length} pick${
-        elsewhere.length === 1 ? '' : 's'
-      } moved from another week.`
-    : '';
-
-  return typedjson<ActionResponse>({
-    message: `Week ${weekNumber} saved.${moved}`,
-  });
+  return typedjson<ActionResponse>(result);
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const user = await authenticator.isAuthenticated(request, {
-    failureRedirect: '/login',
-  });
+  const user = await requireUser(request);
 
   const currentSeason = await getCurrentSeason();
   if (!currentSeason) {
@@ -367,12 +173,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     url.searchParams.get('__test_current_time__') || undefined,
   );
 
-  let dfsSurvivorYear = await getDfsSurvivorYearByUserAndYear(
+  const dfsSurvivorYear = await getDfsSurvivorYearByUserAndYear(
     user.id,
     currentSeason.year,
   );
   if (!dfsSurvivorYear) {
-    dfsSurvivorYear = await createDfsSurvivorYear(user.id, currentSeason.year);
+    await createDfsSurvivorYear(user.id, currentSeason.year);
   }
 
   const currentNflWeek =
@@ -387,30 +193,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     DFS_SURVIVOR_LAST_WEEK,
   );
 
-  const yearWithEntries = await prisma.dFSSurvivorUserYear.findUnique({
-    where: { id: dfsSurvivorYear.id },
-    include: {
-      weeks: {
-        include: {
-          entries: {
-            include: { player: { include: { currentNFLTeam: true } } },
-          },
-        },
-      },
-    },
-  });
-
-  const weeks = yearWithEntries?.weeks ?? [];
+  const weeks = await getDfsSurvivorWeeksForUser(user.id, currentSeason.year);
 
   const [players, games, projections, seasonTotals, weekProjections] =
     await Promise.all([
-      prisma.player.findMany({
-        where: {
-          position: { in: DFS_SURVIVOR_POSITIONS },
-          currentNFLTeamId: { not: null },
-        },
-        include: { currentNFLTeam: true },
-      }),
+      getRosteredPlayersByPositions(DFS_SURVIVOR_POSITIONS),
       getWeekNflGames(currentSeason.year, selectedWeek),
       getWeekProjectionsByPlayer(currentSeason.year, selectedWeek),
       getSeasonTotalsByPlayer(currentSeason.year),
@@ -438,28 +225,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     currentTime,
   });
 
-  // Locking a week needs its own last kickoff, so fetch them in one grouped
-  // query rather than a request per week.
-  const weekKickoffs = await prisma.nFLGame.groupBy({
-    where: { year: currentSeason.year },
-    by: ['week'],
-    _max: { gameStartTime: true },
-  });
-  const lastKickoff = new Map(
-    weekKickoffs.map(row => [row.week, row._max.gameStartTime]),
+  // Locking a week needs its own last kickoff, so this is one grouped query
+  // rather than a request per week.
+  const lockedWeeks = await getKickedOffNflWeeks(
+    currentSeason.year,
+    currentTime,
   );
 
   const weekSummaries: WeekSummary[] = [];
   for (let week = 1; week <= DFS_SURVIVOR_LAST_WEEK; week++) {
     const record = weeks.find(candidate => candidate.week === week);
-    const last = lastKickoff.get(week);
     const projection = weekProjections.get(week);
     weekSummaries.push({
       week,
       filledSlots: record?.entries.length ?? 0,
       points: record?.entries.reduce((sum, e) => sum + e.points, 0) ?? 0,
       isScored: record?.isScored ?? false,
-      isLocked: last ? last <= currentTime : false,
+      isLocked: lockedWeeks.has(week),
       projectedScore: projection?.hasKickedOff ? projection.total : null,
     });
   }

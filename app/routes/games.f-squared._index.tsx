@@ -10,7 +10,7 @@ import {
 } from '~/libs/games/history.server';
 import { getEntryByUserAndYear } from '~/models/fsquared.server';
 import { fSquaredSeasonTotals } from '~/models/profile/sideGameSeasons.server';
-import { getCurrentSeason } from '~/models/season.server';
+import { requireCurrentSeason } from '~/models/season.server';
 import { authenticator } from '~/services/auth.server';
 
 /** How many of this season's leaders the overview lists. */
@@ -18,10 +18,9 @@ const LEADERS = 10;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const [season, user] = await Promise.all([
-    getCurrentSeason(),
+    requireCurrentSeason(),
     authenticator.isAuthenticated(request),
   ]);
-  if (!season) throw new Response('No season set up yet', { status: 404 });
 
   const [existingEntry, totals] = await Promise.all([
     user ? getEntryByUserAndYear(user.id, season.year) : null,
