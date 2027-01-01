@@ -7,6 +7,7 @@ import { PageHeader } from '~/components/ui/page-header';
 import { SubNav } from '~/components/ui/sub-nav';
 import { getAllD12SeasonYears } from '~/models/d12season.server';
 import { getNewestD12WeekByYear } from '~/models/d12weekscore.server';
+import { readNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = { title: 'D12' };
@@ -17,13 +18,12 @@ const D12_DESCRIPTION =
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const years = await getAllD12SeasonYears();
   // The season in the URL, or the newest one on the history page.
-  const year = params.year ? Number(params.year) : years[0];
-  const week =
-    year && Number.isInteger(year) ? await getNewestD12WeekByYear(year) : null;
+  const year = params.year ? readNumberParam(params.year) : years[0];
+  const week = year ? await getNewestD12WeekByYear(year) : null;
 
   return typedjson({
     years,
-    season: year && Number.isInteger(year) ? { year, week } : null,
+    season: year ? { year, week } : null,
   });
 };
 

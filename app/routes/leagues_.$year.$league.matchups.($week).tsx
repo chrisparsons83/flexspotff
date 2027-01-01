@@ -22,6 +22,7 @@ import {
   getTeamGameWeeksByLeague,
 } from '~/models/teamgame.server';
 import { cn } from '~/utils';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -32,7 +33,9 @@ export const handle: RouteHandle = {
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const league = await requireLeague({ params, request });
   const weeks = await getTeamGameWeeksByLeague(league.id);
-  const week = params.week ? Number(params.week) : weeks.at(-1);
+  const week = params.week
+    ? requireNumberParam(params.week, 'Week not found')
+    : weeks.at(-1);
   if (week === undefined || !weeks.includes(week)) {
     throw new Response('Week not found', { status: 404 });
   }

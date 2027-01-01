@@ -21,6 +21,7 @@ import { locksWeekPoints } from '~/models/profile/sideGameScoring';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import { getUsersByIds } from '~/models/user.server';
 import { getLocksWeekCutoff, isLocksWeekLocked } from '~/utils/locks';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 import { getCurrentTime } from '~/utils/time';
 
@@ -29,8 +30,8 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  const week = Number(params.week);
+  const year = requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   // Get this week
   const currentWeek = await getLocksWeekByYearAndWeek(year, week);

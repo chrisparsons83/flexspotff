@@ -10,6 +10,7 @@ import { Section } from '~/components/ui/section';
 import { getLeaguesByYear } from '~/models/league.server';
 import { getCurrentSeason } from '~/models/season.server';
 import { FIRST_YEAR } from '~/utils/constants';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -20,8 +21,10 @@ export const handle: RouteHandle = {
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const currentSeason = await getCurrentSeason();
 
-  const year = params.year ? Number(params.year) : currentSeason?.year;
-  if (params.year && (!Number.isInteger(year) || year! < FIRST_YEAR)) {
+  const year = params.year
+    ? requireNumberParam(params.year, 'Season not found')
+    : currentSeason?.year;
+  if (params.year && year! < FIRST_YEAR) {
     throw new Response('Season not found', { status: 404 });
   }
 

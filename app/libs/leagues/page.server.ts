@@ -2,6 +2,7 @@ import { redirect, type LoaderFunctionArgs } from '@remix-run/node';
 import { getLeagueByYearAndName } from '~/models/league.server';
 import { getSeasonState } from '~/models/seasonState.server';
 import { FIRST_YEAR, isLeagueName } from '~/utils/constants';
+import { requireNumberParam } from '~/utils/number-params';
 import { regularSeasonIsOver } from '~/utils/seasonStructure';
 
 /**
@@ -13,7 +14,6 @@ export async function requireLeague({
   params,
   request,
 }: Pick<LoaderFunctionArgs, 'params' | 'request'>) {
-  const year = Number(params.year);
   const name = params.league ?? '';
   // Links typed by hand often capitalise the league, as its name is written.
   if (name !== name.toLowerCase()) {
@@ -21,7 +21,8 @@ export async function requireLeague({
     url.pathname = url.pathname.replace(`/${name}`, `/${name.toLowerCase()}`);
     throw redirect(url.pathname + url.search, 301);
   }
-  if (!Number.isInteger(year) || year < FIRST_YEAR || !isLeagueName(name)) {
+  const year = requireNumberParam(params.year, 'League not found');
+  if (year < FIRST_YEAR || !isLeagueName(name)) {
     throw new Response('League not found', { status: 404 });
   }
   const league = await getLeagueByYearAndName(year, name);

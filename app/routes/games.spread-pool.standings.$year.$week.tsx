@@ -14,6 +14,7 @@ import {
 import { getPoolWeekMissedTotalByUserAndYearAndWeek } from '~/models/poolweekmissed.server';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import { getUsersByIds } from '~/models/user.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -21,8 +22,8 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  const week = Number(params.week);
+  const year = requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   // Get this week
   const currentWeek = await getPoolWeekByYearAndWeek(year, week);

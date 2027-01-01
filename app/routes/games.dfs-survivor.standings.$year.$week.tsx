@@ -8,6 +8,7 @@ import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import type { User } from '~/models/user.server';
 import { getUsersByIds } from '~/models/user.server';
 import { requireUser } from '~/services/auth.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -31,8 +32,8 @@ type LoaderData = {
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   await requireUser(request);
 
-  const year = Number(params.year);
-  const week = Number(params.week);
+  const year = requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   // Get max week for navigation (still use scored weeks for navigation)
   const scoredWeeksForMaxWeek = await prisma.dFSSurvivorUserWeek.findMany({

@@ -14,6 +14,7 @@ import {
   getNewestD12WeekByYear,
 } from '~/models/d12weekscore.server';
 import { getPlayersBySleepersIds } from '~/models/players.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -21,10 +22,10 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
-  const week = Number(params.week);
+  const year = requireNumberParam(params.year, 'Week not found');
+  const week = requireNumberParam(params.week, 'Week not found');
   const allYears = await getAllD12SeasonYears();
-  if (!allYears.includes(year) || !Number.isInteger(week) || week < 1) {
+  if (!allYears.includes(year) || week < 1) {
     throw new Response('Week not found', { status: 404 });
   }
 

@@ -5,6 +5,7 @@ import { PageHeader } from '~/components/ui/page-header';
 import { SubNav } from '~/components/ui/sub-nav';
 import { getAllOmniSeasons } from '~/models/omniseason.server';
 import { OMNI_RULES_YEARS } from '~/utils/constants';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -12,7 +13,7 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
+  const year = requireNumberParam(params.year, 'No Omni that year');
   const seasons = await getAllOmniSeasons();
   if (!seasons.some(season => season.year === year)) {
     throw new Response('No Omni that year', { status: 404 });

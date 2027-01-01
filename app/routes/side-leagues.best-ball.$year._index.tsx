@@ -19,11 +19,13 @@ import {
   getBestBallDraftPicks,
   getBestBallLeagueForPage,
 } from '~/models/bestball.server';
+import { requireNumberParam } from '~/utils/number-params';
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   await requireBestBallAccess(request);
+  const year = requireNumberParam(params.year, 'Season not found');
 
-  const league = await getBestBallLeagueForPage(Number(params.year));
+  const league = await getBestBallLeagueForPage(year);
   if (!league) throw new Response('Season not found', { status: 404 });
   const picks = await getBestBallDraftPicks(league.id);
 

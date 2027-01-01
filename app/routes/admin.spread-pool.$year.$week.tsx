@@ -24,13 +24,14 @@ import {
 } from '~/models/poolweek.server';
 import { requireCurrentSeason } from '~/models/season.server';
 import { requireAdmin } from '~/services/auth.server';
+import { requireNumberParam } from '~/utils/number-params';
 
 export const action = async ({ params, request }: ActionFunctionArgs) => {
   await requireAdmin(request);
 
   // Get pool week data
-  const weekNumber = Number(params.week);
-  const year = Number(params.year);
+  const weekNumber = requireNumberParam(params.week, 'No such week');
+  const year = requireNumberParam(params.year, 'No such week');
   const poolWeek = await getPoolWeekByYearAndWeek(year, weekNumber);
   if (!poolWeek) {
     throw new Error(`This week hasn't been created.`);
@@ -105,7 +106,9 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 
   const currentSeason = await requireCurrentSeason();
 
-  const week = Number(params.week);
+  // The page is always the current season's, whatever year the address has.
+  requireNumberParam(params.year, 'No such week');
+  const week = requireNumberParam(params.week, 'No such week');
 
   // Get pool week
   const poolWeek = await getPoolWeekByYearAndWeek(currentSeason.year, week);

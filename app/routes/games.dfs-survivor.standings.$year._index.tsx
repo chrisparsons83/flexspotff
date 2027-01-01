@@ -10,12 +10,13 @@ import { prisma } from '~/db.server';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import { getUsersByIds } from '~/models/user.server';
 import { requireUser } from '~/services/auth.server';
+import { requireNumberParam } from '~/utils/number-params';
 import { assignCompetitionRanks } from '~/utils/rank';
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   await requireUser(request);
 
-  const year = Number(params.year);
+  const year = requireNumberParam(params.year, 'No DFS Survivor that year');
 
   // Each member's points in each scored week they set a lineup for, which
   // is how the season totals everywhere else count them.

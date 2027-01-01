@@ -15,6 +15,7 @@ import { getD12SeasonByYear } from '~/models/d12season.server';
 import type { Player } from '~/models/players.server';
 import { getPlayersBySleepersIds } from '~/models/players.server';
 import { getUsersByIds } from '~/models/user.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -37,10 +38,8 @@ type PlayerAdpData = {
 };
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const yearParam = params.year;
-  if (!yearParam) throw new Response('Season not found', { status: 404 });
-  const year = Number(yearParam);
-  if (!Number.isInteger(year) || year < 2025) {
+  const year = requireNumberParam(params.year, 'Season not found');
+  if (year < 2025) {
     throw new Response('Season not found', { status: 404 });
   }
 

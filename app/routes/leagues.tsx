@@ -6,14 +6,11 @@ import { PageHeader } from '~/components/ui/page-header';
 import { SubNav } from '~/components/ui/sub-nav';
 import { getCups } from '~/models/cup.server';
 import { getCurrentSeason } from '~/models/season.server';
+import { readNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 import { yearOptions } from '~/utils/years';
 
 export const handle: RouteHandle = { title: 'Leagues' };
-
-/** The year in the URL, on the tabs that have one. */
-const yearParam = (params: LoaderFunctionArgs['params']) =>
-  params.year && /^\d+$/.test(params.year) ? Number(params.year) : null;
 
 /**
  * One season for the whole section: the header's year picker moves the tab
@@ -23,7 +20,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   const [season, cups] = await Promise.all([getCurrentSeason(), getCups()]);
 
   return typedjson({
-    year: yearParam(params) ?? season?.year ?? null,
+    // The year in the URL, on the tabs that have one.
+    year: readNumberParam(params.year) ?? season?.year ?? null,
     currentYear: season?.year ?? null,
     cupYears: cups.map(cup => cup.year).sort((a, b) => b - a),
   });

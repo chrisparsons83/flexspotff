@@ -39,6 +39,7 @@ import { getUsers } from '~/models/user.server';
 import { writeupNamedMembers, writeupStage } from '~/models/writeup.server';
 import { requireAdmin } from '~/services/auth.server';
 import { isDiscordPostingOn } from '~/utils/discord-posting';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -51,10 +52,13 @@ export const handle: RouteHandle = {
 /** The writeup an address is for, with the week's figures. */
 async function findWeek(params: LoaderFunctionArgs['params']) {
   const game = writeupGameFromSlug(params.game);
-  const week = Number(params.week);
+  const week = requireNumberParam(
+    params.week,
+    'There is no such week to write up.',
+  );
   const season = await getCurrentSeason();
   const loaded =
-    game && season && Number.isInteger(week)
+    game && season
       ? await getWriteupFigures({ game, year: season.year, week })
       : null;
   if (!game || !season || !loaded) {

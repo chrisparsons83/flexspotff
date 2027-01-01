@@ -15,10 +15,11 @@ import { getPoolWeekMissedTotalByUserAndYear } from '~/models/poolweekmissed.ser
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import { getCurrentSeason } from '~/models/season.server';
 import { getUsersByIds } from '~/models/user.server';
+import { requireNumberParam } from '~/utils/number-params';
 import { assertSeasonHasDataOrIsCurrent } from '~/utils/standings';
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
+  const year = requireNumberParam(params.year, 'No Spread Pool that year');
   const [poolWeeks, years, currentSeason] = await Promise.all([
     getPoolWeeksByYear(year),
     sideGameYears('spreadPool'),

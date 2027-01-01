@@ -9,6 +9,7 @@ import { getLeaguesByYear } from '~/models/league.server';
 import type { Player } from '~/models/players.server';
 import { getPlayersByIDs } from '~/models/players.server';
 import { requireCurrentSeason } from '~/models/season.server';
+import { requireNumberParam } from '~/utils/number-params';
 import type { RouteHandle } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -18,12 +19,9 @@ export const handle: RouteHandle = {
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const currentSeason = await requireCurrentSeason();
 
-  const yearParam = params.year;
-  const year = !yearParam ? currentSeason.year : Number.parseInt(yearParam);
-
-  if (isNaN(year)) {
-    throw new Response('Season not found', { status: 404 });
-  }
+  const year = params.year
+    ? requireNumberParam(params.year, 'Season not found')
+    : currentSeason.year;
 
   const leagueCount = (await getLeaguesByYear(year)).filter(
     league => league.isDrafted,

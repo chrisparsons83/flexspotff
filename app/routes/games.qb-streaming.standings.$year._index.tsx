@@ -24,10 +24,11 @@ import {
 } from '~/models/qbstreamingweek.server';
 import { requireCurrentSeason } from '~/models/season.server';
 import { cn } from '~/utils';
+import { requireNumberParam } from '~/utils/number-params';
 import { assertSeasonHasDataOrIsCurrent } from '~/utils/standings';
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
-  const year = Number(params.year);
+  const year = requireNumberParam(params.year, 'No QB Streaming that year');
 
   const currentSeason = await requireCurrentSeason();
 
