@@ -7,6 +7,8 @@ import * as waiverReports from '~/libs/waiver-report.server';
 import { SERVER_DISCORD_ADMIN_ROLE_ID } from '~/utils/constants';
 import * as discordPosting from '~/utils/discord-posting';
 
+// Automocking still loads the real modules, which would open a database client.
+vi.mock('~/db.server', () => ({ prisma: {} }));
 vi.mock('~/libs/waiver-report.server');
 vi.mock('~/models/season.server');
 vi.mock('~/utils/discord-posting');
