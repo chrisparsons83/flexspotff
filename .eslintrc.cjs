@@ -71,7 +71,13 @@ module.exports = {
     },
     {
       files: SLEEPER_FILES,
+      excludedFiles: TEST_FILES,
       rules: { 'no-restricted-syntax': ['error', ...noHandWrittenLoginCheck] },
+    },
+    {
+      // Exempt from both lists.
+      files: ['app/libs/sleeper/**/*.test.ts'],
+      rules: { 'no-restricted-syntax': 'off' },
     },
     {
       files: ['app/routes/**/*.ts', 'app/routes/**/*.tsx'],

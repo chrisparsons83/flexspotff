@@ -14,8 +14,8 @@ export type SaveLineupResult = { message?: string; error?: string };
  * Saves a member's changes to one week's lineup, or says why it can't.
  *
  * Either every change is saved or none is: one slot that breaks a rule refuses
- * the whole submission. A slot left as it was is never checked, so a pick whose
- * game has started does not block changes to the others.
+ * the whole submission. A slot left as it was is never checked, so a pick
+ * already past kickoff does not block changes to the others.
  */
 export async function saveDfsSurvivorLineup({
   userId,

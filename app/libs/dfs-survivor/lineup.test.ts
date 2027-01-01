@@ -180,7 +180,7 @@ describe('saveDfsSurvivorLineup', () => {
     expect(await saved()).toEqual(['2 QB1 mahomes']);
   });
 
-  it('leaves a started pick alone while saving the others', async () => {
+  it('leaves a pick past kickoff alone while saving the others', async () => {
     await bank(2, 'QB1', 'mahomes');
 
     expect(await save(2, { QB1: 'mahomes', QB2: 'allen' })).toEqual({

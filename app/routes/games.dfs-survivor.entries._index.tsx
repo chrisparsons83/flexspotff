@@ -225,6 +225,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     currentTime,
   });
 
+  // Locking a week needs its own last kickoff, so this is one grouped query
+  // rather than a request per week.
   const lockedWeeks = await getKickedOffNflWeeks(
     currentSeason.year,
     currentTime,
