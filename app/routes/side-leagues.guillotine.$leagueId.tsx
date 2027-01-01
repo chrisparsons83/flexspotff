@@ -5,10 +5,12 @@ import { guillotineTabs } from '~/components/layout/side-leagues/tabs';
 import GoBox from '~/components/ui/GoBox';
 import { PageHeader } from '~/components/ui/page-header';
 import { SubNav } from '~/components/ui/sub-nav';
-import { prisma } from '~/db.server';
 import { requireGuillotineAccess } from '~/libs/guillotine/access.server';
 import { GUILLOTINE_FINAL_WEEK } from '~/libs/guillotine/chops';
-import { getAllGuillotineLeagues } from '~/models/guillotine.server';
+import {
+  getAllGuillotineLeagues,
+  getGuillotineLeagueWithYear,
+} from '~/models/guillotine.server';
 import { type RouteHandle, dataOf } from '~/utils/route-handle';
 
 export const handle: RouteHandle = {
@@ -22,10 +24,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   await requireGuillotineAccess(request);
 
   const [league, allLeagues] = await Promise.all([
-    prisma.guillotineLeague.findUnique({
-      where: { id: params.leagueId },
-      include: { season: { select: { year: true } } },
-    }),
+    getGuillotineLeagueWithYear(params.leagueId ?? ''),
     getAllGuillotineLeagues(),
   ]);
   if (!league) throw new Response('League not found', { status: 404 });

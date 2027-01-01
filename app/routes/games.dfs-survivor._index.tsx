@@ -3,11 +3,12 @@ import { typedjson, useTypedLoaderData } from 'remix-typedjson';
 import { DfsLineup } from '~/components/layout/dfs-survivor/DfsSurvivorStandingsRow';
 import SeasonLeaders from '~/components/layout/games/SeasonLeaders';
 import ThisWeek from '~/components/layout/games/ThisWeek';
-import { prisma } from '~/db.server';
 import {
   getMemberStanding,
   getSeasonLeaders,
 } from '~/libs/games/history.server';
+import { getDfsSurvivorEntriesByUsers } from '~/models/dfssurvivoruserentry.server';
+import { getScoredDfsSurvivorWeekNumbers } from '~/models/dfssurvivorweek.server';
 import { dfsSurvivorSeasonTotals } from '~/models/profile/sideGameSeasons.server';
 import { getCurrentSeason } from '~/models/season.server';
 import { authenticator } from '~/services/auth.server';
@@ -23,26 +24,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (!season)
     return typedjson({ year: null, week: null, leaders: [], me: null });
 
-  const [scored, totals] = await Promise.all([
-    prisma.dFSSurvivorUserWeek.findFirst({
-      where: { year: season.year, isScored: true },
-      orderBy: { week: 'desc' },
-      select: { week: true },
-    }),
+  const [[scoredWeek], totals] = await Promise.all([
+    getScoredDfsSurvivorWeekNumbers(season.year),
     dfsSurvivorSeasonTotals([season.year]),
   ]);
 
   const leaders = await getSeasonLeaders(totals, season.year, LEADERS);
   // Lineups are for members, as on the week's standings.
-  const entries = scored
-    ? await prisma.dFSSurvivorUserEntry.findMany({
-        where: {
-          year: season.year,
-          week: scored.week,
-          userId: { in: leaders.map(leader => leader.user.id) },
-        },
-        include: { player: { select: { fullName: true, position: true } } },
-      })
+  const entries = scoredWeek
+    ? await getDfsSurvivorEntriesByUsers(
+        leaders.map(leader => leader.user.id),
+        season.year,
+        scoredWeek,
+      )
     : [];
 
   const me = user
@@ -52,7 +46,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return typedjson({
     me,
     year: season.year,
-    week: scored?.week ?? null,
+    week: scoredWeek ?? null,
     signedIn: !!user,
     leaders: leaders.map(leader => {
       const lineup = entries.filter(entry => entry.userId === leader.user.id);

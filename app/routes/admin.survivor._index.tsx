@@ -14,7 +14,6 @@ import { Input } from '~/components/ui/input';
 import { Link } from '~/components/ui/link';
 import { Section } from '~/components/ui/section';
 import { Table } from '~/components/ui/table';
-import { prisma } from '~/db.server';
 import { suggestFromSleeperHandles } from '~/libs/survivor/suggest';
 import {
   addSleeperSurvivorPool,
@@ -26,6 +25,7 @@ import {
   getSleeperNamesOfMembers,
   getSurvivorPoolById,
   getSurvivorPoolsForAdmin,
+  getUnmatchedYahooSurvivorEntries,
 } from '~/models/survivor.server';
 import { getUser, getUsers } from '~/models/user.server';
 import {
@@ -174,16 +174,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const [pools, unmatchedYahoo, members, handles] = await Promise.all([
     getSurvivorPoolsForAdmin(),
-    prisma.survivorEntry.findMany({
-      where: { yahooGuid: { not: null }, userId: null },
-      select: {
-        yahooGuid: true,
-        displayName: true,
-        entryName: true,
-        pool: { select: { year: true, name: true } },
-      },
-      orderBy: { pool: { year: 'asc' } },
-    }),
+    getUnmatchedYahooSurvivorEntries(),
     getUsers(),
     getSleeperNamesOfMembers(),
   ]);

@@ -64,6 +64,18 @@ export async function getUser(id: User['id']) {
   });
 }
 
+/**
+ * A member's handle, or that of the member their account was merged into. Null
+ * when there is no such member.
+ */
+export async function getUserHandle(id: User['id']) {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { handle: true, mergedInto: { select: { handle: true } } },
+  });
+  return user ? user.mergedInto?.handle ?? user.handle : null;
+}
+
 export async function getUsersByIds(ids: User['id'][]) {
   return prisma.user.findMany({
     where: {

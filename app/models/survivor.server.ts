@@ -165,3 +165,17 @@ export async function getSleeperNamesOfMembers() {
   });
   return rows as { displayName: string; userId: string }[];
 }
+
+/** Every Yahoo entry not yet matched to a member, oldest pool first. */
+export async function getUnmatchedYahooSurvivorEntries() {
+  return prisma.survivorEntry.findMany({
+    where: { yahooGuid: { not: null }, userId: null },
+    select: {
+      yahooGuid: true,
+      displayName: true,
+      entryName: true,
+      pool: { select: { year: true, name: true } },
+    },
+    orderBy: { pool: { year: 'asc' } },
+  });
+}

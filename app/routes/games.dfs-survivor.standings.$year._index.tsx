@@ -6,7 +6,7 @@ import { ScoreGrid } from '~/components/layout/side-leagues/ScoreGrid';
 import MemberName from '~/components/ui/MemberName';
 import { ProfileLink } from '~/components/ui/profile-link';
 import { Section } from '~/components/ui/section';
-import { prisma } from '~/db.server';
+import { getScoredDfsSurvivorWeeks } from '~/models/dfssurvivorweek.server';
 import { sideGameYears } from '~/models/profile/sideGameSeasons.server';
 import { getUsersByIds } from '~/models/user.server';
 import { requireUser } from '~/services/auth.server';
@@ -20,10 +20,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 
   // Each member's points in each scored week they set a lineup for, which
   // is how the season totals everywhere else count them.
-  const scoredWeeks = await prisma.dFSSurvivorUserWeek.findMany({
-    where: { year, isScored: true },
-    select: { userId: true, week: true, entries: { select: { points: true } } },
-  });
+  const scoredWeeks = await getScoredDfsSurvivorWeeks(year);
   const byUser = new Map<string, Record<number, number>>();
   for (const userWeek of scoredWeeks) {
     if (userWeek.entries.length === 0) continue;

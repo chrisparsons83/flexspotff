@@ -112,3 +112,46 @@ export async function deleteDfsSurvivorEntries(ids: string[]) {
     where: { id: { in: ids } },
   });
 }
+
+/** One member's week, with the picks saved in it. */
+export async function getDfsSurvivorWeekForUser(
+  userId: string,
+  year: number,
+  week: number,
+) {
+  return prisma.dFSSurvivorUserWeek.findUnique({
+    where: { userId_year_week: { userId, year, week } },
+    include: { entries: true },
+  });
+}
+
+/** One member's whole season, each pick with its player and their team. */
+export async function getDfsSurvivorWeeksForUser(userId: string, year: number) {
+  return prisma.dFSSurvivorUserWeek.findMany({
+    where: { userId, year },
+    include: {
+      entries: {
+        include: { player: { include: { currentNFLTeam: true } } },
+      },
+    },
+  });
+}
+
+/** The weeks of a season that have been scored, newest first. */
+export async function getScoredDfsSurvivorWeekNumbers(year: number) {
+  const weeks = await prisma.dFSSurvivorUserWeek.findMany({
+    where: { year, isScored: true },
+    distinct: ['week'],
+    orderBy: { week: 'desc' },
+    select: { week: true },
+  });
+  return weeks.map(({ week }) => week);
+}
+
+/** Every user's scored weeks for a season, with the points of each pick. */
+export async function getScoredDfsSurvivorWeeks(year: number) {
+  return prisma.dFSSurvivorUserWeek.findMany({
+    where: { year, isScored: true },
+    select: { userId: true, week: true, entries: { select: { points: true } } },
+  });
+}
