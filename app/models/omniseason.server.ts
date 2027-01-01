@@ -20,14 +20,6 @@ export type DraftBoardColumnProps = {
   };
 };
 
-export async function getCurrentOmniSeason() {
-  return prisma.omniSeason.findFirst({
-    where: {
-      isCurrent: true,
-    },
-  });
-}
-
 export async function getAllOmniSeasons() {
   return prisma.omniSeason.findMany({
     orderBy: {

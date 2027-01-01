@@ -209,8 +209,8 @@ const MERGE_TABLES = [
     table: 'omniUserTeam',
     label: 'Omni teams',
     select: { seasonId: true },
-    // getOmniUserTeamByUserIdAndSeason uses findFirst, so a second team for one
-    // season would be silently ignored rather than merged.
+    // A member has one Omni team per season, so a second one would be silently
+    // ignored rather than merged.
     slotOf: (row: { seasonId: string }) => row.seasonId,
     stayingReason: 'already has an Omni team that season',
   },
