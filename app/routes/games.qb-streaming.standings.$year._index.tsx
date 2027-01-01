@@ -25,6 +25,7 @@ import {
 import { requireCurrentSeason } from '~/models/season.server';
 import { cn } from '~/utils';
 import { requireNumberParam } from '~/utils/number-params';
+import { assignCompetitionRanks } from '~/utils/rank';
 import { assertSeasonHasDataOrIsCurrent } from '~/utils/standings';
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -116,20 +117,15 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
       });
     }
 
-    const sortedResults = [...qbStreamingResults].sort((a, b) => {
-      if (a.pointsScored !== b.pointsScored) {
-        return b.pointsScored - a.pointsScored;
-      }
-      return a.discordName.localeCompare(b.discordName);
-    });
-
-    const rankArray = sortedResults.map(result => result.pointsScored);
-    for (let i = 0; i < sortedResults.length; i++) {
-      sortedResults[i].rank =
-        rankArray.findIndex(
-          result => sortedResults[i].pointsScored === result,
-        ) + 1;
-    }
+    const sortedResults = assignCompetitionRanks(
+      [...qbStreamingResults].sort((a, b) => {
+        if (a.pointsScored !== b.pointsScored) {
+          return b.pointsScored - a.pointsScored;
+        }
+        return a.discordName.localeCompare(b.discordName);
+      }),
+      result => result.pointsScored,
+    );
 
     return typedjson({
       qbStreamingResults: sortedResults,
@@ -172,19 +168,15 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     }
   }
 
-  const sortedResults = [...qbStreamingResults].sort((a, b) => {
-    if (a.pointsScored !== b.pointsScored) {
-      return b.pointsScored - a.pointsScored;
-    }
-    return a.discordName.localeCompare(b.discordName);
-  });
-
-  const rankArray = sortedResults.map(result => result.pointsScored);
-  for (let i = 0; i < sortedResults.length; i++) {
-    sortedResults[i].rank =
-      rankArray.findIndex(result => sortedResults[i].pointsScored === result) +
-      1;
-  }
+  const sortedResults = assignCompetitionRanks(
+    [...qbStreamingResults].sort((a, b) => {
+      if (a.pointsScored !== b.pointsScored) {
+        return b.pointsScored - a.pointsScored;
+      }
+      return a.discordName.localeCompare(b.discordName);
+    }),
+    result => result.pointsScored,
+  );
 
   return typedjson({
     qbStreamingResults: sortedResults,
