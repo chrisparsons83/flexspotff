@@ -10,6 +10,7 @@ import {
   teamsHaveMedianResults,
 } from './seasonStructure';
 import { describe, expect, it } from 'vitest';
+import { mondayNightKickoff } from '~/utils/vitest-schedule';
 
 describe('historicalPlayoffWeekStart', () => {
   // These two values are the ones the 20240917050428 migration used to backfill
@@ -218,11 +219,10 @@ describe('isUsablePlayoffWeekStart', () => {
 describe('seasonStateFromSchedule', () => {
   const HOUR = 60 * 60 * 1000;
   const DAY = 24 * HOUR;
-  // Monday night of each week, 00:15 UTC on the Tuesday, from 2026-09-15.
   const schedule = (weeks: number[]) =>
     weeks.map(week => ({
       week,
-      lastKickoff: new Date(Date.UTC(2026, 8, 15 + (week - 1) * 7, 0, 15)),
+      lastKickoff: new Date(mondayNightKickoff(week)),
     }));
   const allWeeks = Array.from({ length: 18 }, (_, i) => i + 1);
   const state = (now: Date, weeks = allWeeks, scoringPending = false) =>

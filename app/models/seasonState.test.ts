@@ -1,15 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '~/db.server';
 import { truncateDB } from '~/utils/vitest';
+import { mondayNightKickoff } from '~/utils/vitest-schedule';
 
 const YEAR = 2026;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Monday night of each week, 00:15 UTC on the Tuesday, from 2026-09-15. */
-const lastKickoff = (week: number) =>
-  Date.UTC(YEAR, 8, 15 + (week - 1) * 7, 0, 15);
-const WEEK_17 = lastKickoff(17);
+const WEEK_17 = mondayNightKickoff(17);
 /** Long enough after the last game for nothing but scoring to hold it open. */
 const OFFSEASON = WEEK_17 + 30 * DAY;
 
@@ -136,7 +134,7 @@ beforeEach(async () => {
         status: 'pre_game',
         year: YEAR,
         week,
-        gameStartTime: new Date(lastKickoff(week)),
+        gameStartTime: new Date(mondayNightKickoff(week)),
         homeTeamId: teamId,
         awayTeamId: teamId,
         homeTeamScore: 0,
