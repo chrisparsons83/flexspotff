@@ -149,7 +149,8 @@ export type MemberWeekFacts = {
   dfsSurvivor: {
     week: number;
     entries: number;
-    isLocked: boolean;
+    /** DFS Survivor has a week `week`, and the game is open to enter it. */
+    canEnter: boolean;
     /**
      * The projected score of the week being played, once a pick has kicked off
      * and until it is scored. On Monday night that is the week before `week`.
@@ -439,7 +440,7 @@ const GAMES: {
       return {
         // A week being played comes first: the next one has days to go.
         enterHref:
-          dfsSurvivor && !dfsSurvivor.isLocked && !entered && !score
+          dfsSurvivor?.canEnter && !entered && !score
             ? `/games/dfs-survivor/entries?week=${dfsSurvivor.week}`
             : null,
         // A week being played is a lineup in, even before the next is entered.

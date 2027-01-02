@@ -34,7 +34,13 @@ import { getLatestSurvivorPools } from '~/models/survivor.server';
 import { getUsersByIds } from '~/models/user.server';
 import { BRACKT_URL } from '~/utils/brackt';
 
-type WeekState = { week: number; isOpen: boolean; isScored: boolean };
+type WeekState = {
+  week: number;
+  isOpen: boolean;
+  isScored: boolean;
+  /** Every game of it has kicked off, open or not. */
+  isLocked?: boolean;
+};
 
 /**
  * Where a weekly game stands, in a few words. `label` names a week another
@@ -48,6 +54,8 @@ const weekStatus = (
     ? 'No weeks yet'
     : state.isScored
     ? `Through ${label(state.week).replace(/^Week/, 'week')}`
+    : state.isLocked
+    ? `${label(state.week)} locked`
     : state.isOpen
     ? `${label(state.week)} open for picks`
     : `${label(state.week)} not open yet`;
@@ -55,7 +63,8 @@ const weekStatus = (
 /**
  * DFS Survivor's week, as the other weekly games have one. Every week of its
  * season can be entered at once, so its week is the current NFL week, up to
- * the last one it runs to.
+ * the last one it runs to. The last one is locked once the current week is
+ * past it.
  */
 async function dfsSurvivorWeek(year: number) {
   const current = await getCurrentNflWeek(year, new Date());
@@ -65,7 +74,11 @@ async function dfsSurvivorWeek(year: number) {
     where: { year, week, isScored: true },
     select: { id: true },
   });
-  return { week, isScored: !!scored };
+  return {
+    week,
+    isScored: !!scored,
+    isLocked: current > DFS_SURVIVOR_LAST_WEEK,
+  };
 }
 
 export type GameOverview = {
@@ -229,6 +242,9 @@ export async function getGamesOverview(
   const poolWeek = pool.find(week => week.isOpen) ?? pool[0];
   const locksWeek = locks.find(week => week.isOpen) ?? locks[0];
   const parlayWeek = parlay.find(week => week.isOpen) ?? parlay[0];
+  // A locked season takes no more picks, even if its last week is unscored.
+  const dfsTakesPicks =
+    signedIn && !!season?.isOpenForDFSSurvivor && !dfs?.isLocked;
 
   /** The entry page for a week, if the reader can still enter it. */
   const entryHref = (
@@ -330,13 +346,10 @@ export async function getGamesOverview(
         dfs && { ...dfs, isOpen: !!season?.isOpenForDFSSurvivor },
       ),
       statusHref:
-        signedIn && dfs && season?.isOpenForDFSSurvivor && !dfs.isScored
+        dfsTakesPicks && dfs && !dfs.isScored
           ? `/games/dfs-survivor/entries?week=${dfs.week}`
           : undefined,
-      editHref:
-        signedIn && season?.isOpenForDFSSurvivor
-          ? '/games/dfs-survivor/entries'
-          : undefined,
+      editHref: dfsTakesPicks ? '/games/dfs-survivor/entries' : undefined,
       rows: leaderRows(dfsLeaders, twoPlaces),
       lastWeek: weekTop('dfsSurvivor'),
       empty: NO_SCORES,

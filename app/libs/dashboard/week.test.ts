@@ -182,7 +182,7 @@ describe('buildMemberWeek', () => {
     const entry = (projectedScore: ProjectedScore | null) =>
       buildMemberWeek({
         ...nothing,
-        dfsSurvivor: { week: 11, entries: 11, isLocked: false, projectedScore },
+        dfsSurvivor: { week: 11, entries: 11, canEnter: true, projectedScore },
       }).rows[0]?.entry;
 
     expect(entry(null)).toBe('Entered');
@@ -197,7 +197,7 @@ describe('buildMemberWeek', () => {
       dfsSurvivor: {
         week: 12,
         entries: 0,
-        isLocked: false,
+        canEnter: true,
         projectedScore: { points: 80, projected: 91.2 },
       },
     }).rows;
@@ -212,7 +212,7 @@ describe('buildMemberWeek', () => {
       dfsSurvivor: {
         week: 12,
         entries: 0,
-        isLocked: false,
+        canEnter: true,
         projectedScore: null,
       },
     }).rows;
