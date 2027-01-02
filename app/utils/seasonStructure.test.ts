@@ -267,25 +267,31 @@ describe('seasonStateFromSchedule', () => {
 
   // Week 18 is played on a Sunday, so counting back from it lands a day short
   // of week 17's Monday night.
-  it('places a missing week 17 from week 16 rather than week 18', () => {
-    const withoutWeek17 = [
-      { week: 18, lastKickoff: new Date(Date.UTC(2027, 0, 10, 1, 20)) },
-      ...schedule(allWeeks.filter(week => week < 17)),
-    ];
-    const at = (now: number) =>
-      seasonStateFromSchedule({
-        year: 2026,
-        lastKickoffByWeek: withoutWeek17,
-        scoringPending: false,
-        now: new Date(now),
-      });
+  it.each([
+    ['week 17', 16],
+    ['weeks 16 and 17', 15],
+  ])(
+    'places a missing %s from before the gap, not week 18',
+    (_, lastStored) => {
+      const withGap = [
+        { week: 18, lastKickoff: new Date(Date.UTC(2027, 0, 10, 1, 20)) },
+        ...schedule(allWeeks.filter(week => week <= lastStored)),
+      ];
+      const at = (now: number) =>
+        seasonStateFromSchedule({
+          year: 2026,
+          lastKickoffByWeek: withGap,
+          scoringPending: false,
+          now: new Date(now),
+        });
 
-    expect(at(finalKickoff + 5 * HOUR)).toEqual({
-      inProgressYear: 2026,
-      settledWeek: 16,
-    });
-    expect(at(finalKickoff + 7 * HOUR).inProgressYear).toBeNull();
-  });
+      expect(at(finalKickoff + 5 * HOUR)).toEqual({
+        inProgressYear: 2026,
+        settledWeek: 16,
+      });
+      expect(at(finalKickoff + 7 * HOUR).inProgressYear).toBeNull();
+    },
+  );
 
   it('counts on from the last week stored', () => {
     // Only weeks 1-5 stored; it is now Saturday of week 8.

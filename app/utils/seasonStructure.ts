@@ -182,8 +182,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  *
  * The schedule is only stored a week at a time as the score sync reaches each
  * week, so a sync that was down for a week leaves a hole in it. A missing week
- * is placed by counting whole weeks from the nearest one we do have - NFL weeks
- * run back to back - so one gap cannot freeze the season.
+ * is placed by counting whole weeks from the last one before it that we do have,
+ * or back from the first one after it when there is none - NFL weeks run back to
+ * back - so one gap cannot freeze the season.
  *
  * The season is over once its final week has settled and no side game is still
  * waiting on scores (`scoringPending`). Until then it stays in progress, which
@@ -216,12 +217,13 @@ export function seasonStateFromSchedule({
     const stored = known.get(week);
     if (stored !== undefined) return stored;
 
-    // The earlier week on a tie: week 18 has no Monday night game, so counting
-    // back from it would land a day short.
-    const [nearest] = [...known.keys()].sort(
-      (a, b) => Math.abs(a - week) - Math.abs(b - week) || a - b,
-    );
-    return known.get(nearest)! + (week - nearest) * WEEK_MS;
+    // From before the gap where possible, however much nearer a later week is:
+    // week 18 has no Monday night game, so counting back from it would land a
+    // day short.
+    const weeks = [...known.keys()];
+    const before = weeks.filter(knownWeek => knownWeek < week);
+    const from = before.length ? Math.max(...before) : Math.min(...weeks);
+    return known.get(from)! + (week - from) * WEEK_MS;
   };
   const settled = (week: number) =>
     kickoffOf(week) + WEEK_SETTLES_AFTER_MS <= now.getTime();
