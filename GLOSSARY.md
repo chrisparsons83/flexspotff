@@ -18,6 +18,10 @@ entries and later be scored. _Avoid_: round, slate, matchup
 **Open** (of a side game week): Available for members to enter, with its games
 and picks in place. _Avoid_: started, published, live, unlocked
 
+**Locked** (of a side game week): Every game of the week has kicked off, so no
+pick can be made or changed, but it is not yet scored. _Avoid_: closed, in
+progress
+
 **Scored** (of a side game week): Its results have been written, and it can no
 longer be entered or changed. _Avoid_: finalized, settled, closed, complete
 

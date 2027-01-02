@@ -1,6 +1,9 @@
 import type { SummaryRow } from '~/components/ui/summary-card';
 import { prisma } from '~/db.server';
-import { DFS_SURVIVOR_LAST_WEEK } from '~/libs/dfs-survivor/slots';
+import {
+  DFS_SURVIVOR_LAST_WEEK,
+  isPastDfsSurvivorSeason,
+} from '~/libs/dfs-survivor/slots';
 import { fSquaredThroughWeek } from '~/libs/f-squared/through-week';
 import { getSeasonLeaders, HISTORY_PODIUM } from '~/libs/games/history.server';
 import { getLastWeeks, type WeeklyGame } from '~/libs/games/last-week.server';
@@ -34,7 +37,13 @@ import { getLatestSurvivorPools } from '~/models/survivor.server';
 import { getUsersByIds } from '~/models/user.server';
 import { BRACKT_URL } from '~/utils/brackt';
 
-type WeekState = { week: number; isOpen: boolean; isScored: boolean };
+type WeekState = {
+  week: number;
+  isOpen: boolean;
+  isScored: boolean;
+  /** Every game of it has kicked off, open or not: locked, until scored. */
+  allKickedOff?: boolean;
+};
 
 /**
  * Where a weekly game stands, in a few words. `label` names a week another
@@ -48,6 +57,8 @@ const weekStatus = (
     ? 'No weeks yet'
     : state.isScored
     ? `Through ${label(state.week).replace(/^Week/, 'week')}`
+    : state.allKickedOff
+    ? `${label(state.week)} locked`
     : state.isOpen
     ? `${label(state.week)} open for picks`
     : `${label(state.week)} not open yet`;
@@ -55,7 +66,8 @@ const weekStatus = (
 /**
  * DFS Survivor's week, as the other weekly games have one. Every week of its
  * season can be entered at once, so its week is the current NFL week, up to
- * the last one it runs to.
+ * the last one it runs to. The last one is locked once the current week is
+ * past it.
  */
 async function dfsSurvivorWeek(year: number) {
   const current = await getCurrentNflWeek(year, new Date());
@@ -65,7 +77,11 @@ async function dfsSurvivorWeek(year: number) {
     where: { year, week, isScored: true },
     select: { id: true },
   });
-  return { week, isScored: !!scored };
+  return {
+    week,
+    isScored: !!scored,
+    allKickedOff: isPastDfsSurvivorSeason(current),
+  };
 }
 
 export type GameOverview = {
@@ -229,6 +245,9 @@ export async function getGamesOverview(
   const poolWeek = pool.find(week => week.isOpen) ?? pool[0];
   const locksWeek = locks.find(week => week.isOpen) ?? locks[0];
   const parlayWeek = parlay.find(week => week.isOpen) ?? parlay[0];
+  // Once the last week has kicked off there are no more picks, scored or not.
+  const dfsTakesPicks =
+    signedIn && !!season?.isOpenForDFSSurvivor && !dfs?.allKickedOff;
 
   /** The entry page for a week, if the reader can still enter it. */
   const entryHref = (
@@ -330,13 +349,10 @@ export async function getGamesOverview(
         dfs && { ...dfs, isOpen: !!season?.isOpenForDFSSurvivor },
       ),
       statusHref:
-        signedIn && dfs && season?.isOpenForDFSSurvivor && !dfs.isScored
+        dfsTakesPicks && dfs && !dfs.isScored
           ? `/games/dfs-survivor/entries?week=${dfs.week}`
           : undefined,
-      editHref:
-        signedIn && season?.isOpenForDFSSurvivor
-          ? '/games/dfs-survivor/entries'
-          : undefined,
+      editHref: dfsTakesPicks ? '/games/dfs-survivor/entries' : undefined,
       rows: leaderRows(dfsLeaders, twoPlaces),
       lastWeek: weekTop('dfsSurvivor'),
       empty: NO_SCORES,

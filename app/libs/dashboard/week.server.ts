@@ -12,6 +12,7 @@ import {
 import { prisma } from '~/db.server';
 import { getCupBracket } from '~/libs/cup/bracket.server';
 import { projectDfsWeeks } from '~/libs/dfs-survivor/projection.server';
+import { isPastDfsSurvivorSeason } from '~/libs/dfs-survivor/slots';
 import { getLastWeeks, type WeeklyGame } from '~/libs/games/last-week.server';
 import { parlayWeekRuns } from '~/libs/parlay/launch';
 import { poolTitle } from '~/libs/survivor/views';
@@ -200,7 +201,7 @@ async function parlayFacts(
 
 async function dfsSurvivorFacts(
   userId: string,
-  year: number,
+  { year, isOpenForDFSSurvivor }: Season,
   week: number | null,
   now: Date,
 ) {
@@ -233,7 +234,9 @@ async function dfsSurvivorFacts(
   return {
     week,
     entries: thisWeek?.entries.length ?? 0,
-    isLocked: thisWeek?.isLocked ?? false,
+    // A current week within the season still has a game to kick off, so there
+    // is no lock to check.
+    canEnter: isOpenForDFSSurvivor && !isPastDfsSurvivorSeason(week),
     projectedScore: live?.total ?? null,
   };
 }
@@ -415,7 +418,7 @@ export async function getMemberWeek(
     spreadPoolFacts(userId, year),
     locksFacts(userId, year),
     parlayFacts(userId, year),
-    dfsSurvivorFacts(userId, year, week, now),
+    dfsSurvivorFacts(userId, season, week, now),
     prisma.survivorEntry.findMany({
       where: { userId, pool: { year } },
       include: { pool: true },
