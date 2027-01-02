@@ -593,8 +593,6 @@ model DFSSurvivorUserEntry {
   points    Float    @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  isLocked  Boolean  @default(false)
-  isScored  Boolean  @default(false)
 
   userWeek DFSSurvivorUserWeek @relation(fields: [userId, year, week], references: [userId, year, week])
   nflGame  NFLGame             @relation(fields: [nflGameId], references: [id])

@@ -1,9 +1,9 @@
 import { prisma } from '~/db.server';
 import { getCurrentSeason } from '~/models/season.server';
+import { LAST_FANTASY_WEEK } from '~/utils/constants';
 import { LAST_REGULAR_SEASON_WEEK } from '~/utils/nfl-weeks';
 import {
   NO_SEASON_IN_PROGRESS,
-  nflRegularSeasonWeeks,
   seasonStateFromSchedule,
   type SeasonState,
 } from '~/utils/seasonStructure';
@@ -81,13 +81,13 @@ async function computeSeasonState(now: Date): Promise<SeasonState> {
 /**
  * Whether any side game is still waiting on an admin to score its final weeks.
  *
- * Only the last two NFL weeks are checked, where every side game ends. A pick
- * from week 3 that was never scored should not hold a season open forever.
+ * Only weeks from the last fantasy week on are checked, where every side game
+ * ends. A pick from week 3 that was never scored should not hold a season open
+ * forever.
  */
 async function sideGameScoringPending(year: number): Promise<boolean> {
-  const fromWeek = nflRegularSeasonWeeks(year) - 1;
   const unscored = { OR: [{ isScored: false }, { isScored: null }] };
-  const finalWeeks = { game: { year, week: { gte: fromWeek } } };
+  const finalWeeks = { game: { year, week: { gte: LAST_FANTASY_WEEK } } };
 
   const counts = await Promise.all([
     prisma.locksGamePick.count({
@@ -99,13 +99,17 @@ async function sideGameScoringPending(year: number): Promise<boolean> {
     prisma.qBStreamingWeek.count({
       where: {
         year,
-        week: { gte: fromWeek },
+        week: { gte: LAST_FANTASY_WEEK },
         isScored: false,
         QBSelections: { some: {} },
       },
     }),
     prisma.dFSSurvivorUserEntry.count({
-      where: { year, week: { gte: fromWeek }, isScored: false },
+      where: {
+        year,
+        week: { gte: LAST_FANTASY_WEEK },
+        userWeek: { isScored: false },
+      },
     }),
   ]);
 

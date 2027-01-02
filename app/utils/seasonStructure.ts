@@ -1,3 +1,5 @@
+import { LAST_FANTASY_WEEK } from '~/utils/constants';
+
 /**
  * Where the regular season ends, and whether a league played median games.
  *
@@ -150,8 +152,16 @@ export const NO_SEASON_IN_PROGRESS: SeasonState = {
 };
 
 /** NFL regular season length: 17 weeks through 2020, 18 from 2021. */
-export function nflRegularSeasonWeeks(year: number): number {
+function nflRegularSeasonWeeks(year: number): number {
   return year >= 2021 ? 18 : 17;
+}
+
+/**
+ * The season's final week. Fantasy leaves the NFL's last week out, so it was
+ * week 16 while the NFL played 17.
+ */
+function finalFantasyWeek(year: number): number {
+  return Math.min(LAST_FANTASY_WEEK, nflRegularSeasonWeeks(year) - 1);
 }
 
 /**
@@ -159,13 +169,6 @@ export function nflRegularSeasonWeeks(year: number): number {
  * in under four hours, and the score sync has followed it the whole way.
  */
 export const WEEK_SETTLES_AFTER_MS = 6 * 60 * 60 * 1000;
-
-/**
- * The earliest a season can count as over after the last game of the year.
- * The side games are scored by an admin after the final week; this is a floor
- * on top of `scoringPending`, not a substitute for it.
- */
-export const SEASON_ENDS_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -179,12 +182,13 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  *
  * The schedule is only stored a week at a time as the score sync reaches each
  * week, so a sync that was down for a week leaves a hole in it. A missing week
- * is placed by counting whole weeks from the nearest one we do have - NFL weeks
- * run back to back - so one gap cannot freeze the season.
+ * is placed by counting whole weeks from the last one before it that we do have,
+ * or back from the first one after it when there is none - NFL weeks run back to
+ * back - so one gap cannot freeze the season.
  *
- * The season is over once its final week has settled, a week has passed, and
- * no side game is still waiting on scores (`scoringPending`). Until then it
- * stays in progress, which is how every season used to behave all offseason.
+ * The season is over once its final week has settled and no side game is still
+ * waiting on scores (`scoringPending`). Until then it stays in progress, which
+ * is how every season used to behave all offseason.
  */
 export function seasonStateFromSchedule({
   year,
@@ -213,30 +217,24 @@ export function seasonStateFromSchedule({
     const stored = known.get(week);
     if (stored !== undefined) return stored;
 
-    let nearest = lastKickoffByWeek[0].week;
-    for (const knownWeek of known.keys()) {
-      if (Math.abs(knownWeek - week) < Math.abs(nearest - week)) {
-        nearest = knownWeek;
-      }
-    }
-    return known.get(nearest)! + (week - nearest) * WEEK_MS;
+    // From before the gap where possible, however much nearer a later week is:
+    // week 18 has no Monday night game, so counting back from it would land a
+    // day short.
+    const weeks = [...known.keys()];
+    const before = weeks.filter(knownWeek => knownWeek < week);
+    const from = before.length ? Math.max(...before) : Math.min(...weeks);
+    return known.get(from)! + (week - from) * WEEK_MS;
   };
-  const settled = (week: number, after: number) =>
-    kickoffOf(week) + after <= now.getTime();
+  const settled = (week: number) =>
+    kickoffOf(week) + WEEK_SETTLES_AFTER_MS <= now.getTime();
 
-  const finalWeek = nflRegularSeasonWeeks(year);
+  const finalWeek = finalFantasyWeek(year);
   let settledWeek = 0;
-  while (
-    settledWeek < finalWeek &&
-    settled(settledWeek + 1, WEEK_SETTLES_AFTER_MS)
-  ) {
+  while (settledWeek < finalWeek && settled(settledWeek + 1)) {
     settledWeek++;
   }
 
-  const ended =
-    settledWeek === finalWeek &&
-    settled(finalWeek, SEASON_ENDS_AFTER_MS) &&
-    !scoringPending;
+  const ended = settledWeek === finalWeek && !scoringPending;
 
   return ended ? NO_SEASON_IN_PROGRESS : { inProgressYear: year, settledWeek };
 }

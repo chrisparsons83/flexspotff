@@ -10,6 +10,7 @@ import {
   teamsHaveMedianResults,
 } from './seasonStructure';
 import { describe, expect, it } from 'vitest';
+import { mondayNightKickoff } from '~/utils/vitest-schedule';
 
 describe('historicalPlayoffWeekStart', () => {
   // These two values are the ones the 20240917050428 migration used to backfill
@@ -216,12 +217,12 @@ describe('isUsablePlayoffWeekStart', () => {
 });
 
 describe('seasonStateFromSchedule', () => {
-  const DAY = 24 * 60 * 60 * 1000;
-  // Monday night of each week, 00:15 UTC on the Tuesday, from 2026-09-15.
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
   const schedule = (weeks: number[]) =>
     weeks.map(week => ({
       week,
-      lastKickoff: new Date(Date.UTC(2026, 8, 15 + (week - 1) * 7, 0, 15)),
+      lastKickoff: new Date(mondayNightKickoff(week)),
     }));
   const allWeeks = Array.from({ length: 18 }, (_, i) => i + 1);
   const state = (now: Date, weeks = allWeeks, scoringPending = false) =>
@@ -231,7 +232,7 @@ describe('seasonStateFromSchedule', () => {
       scoringPending,
       now,
     });
-  const finalKickoff = schedule([18])[0].lastKickoff.getTime();
+  const finalKickoff = schedule([17])[0].lastKickoff.getTime();
 
   it('settles every week whose last game has finished', () => {
     // Saturday of week 5.
@@ -264,6 +265,34 @@ describe('seasonStateFromSchedule', () => {
     ).toBe(2);
   });
 
+  // Week 18 is played on a Sunday, so counting back from it lands a day short
+  // of week 17's Monday night.
+  it.each([
+    ['week 17', 16],
+    ['weeks 16 and 17', 15],
+  ])(
+    'places a missing %s from before the gap, not week 18',
+    (_, lastStored) => {
+      const withGap = [
+        { week: 18, lastKickoff: new Date(Date.UTC(2027, 0, 10, 1, 20)) },
+        ...schedule(allWeeks.filter(week => week <= lastStored)),
+      ];
+      const at = (now: number) =>
+        seasonStateFromSchedule({
+          year: 2026,
+          lastKickoffByWeek: withGap,
+          scoringPending: false,
+          now: new Date(now),
+        });
+
+      expect(at(finalKickoff + 5 * HOUR)).toEqual({
+        inProgressYear: 2026,
+        settledWeek: 16,
+      });
+      expect(at(finalKickoff + 7 * HOUR).inProgressYear).toBeNull();
+    },
+  );
+
   it('counts on from the last week stored', () => {
     // Only weeks 1-5 stored; it is now Saturday of week 8.
     expect(
@@ -271,21 +300,37 @@ describe('seasonStateFromSchedule', () => {
     ).toBe(7);
   });
 
-  it('ends the season a week after the final NFL week', () => {
-    expect(state(new Date(finalKickoff + 2 * DAY))).toEqual({
+  it('ends the season as soon as week 17 has settled', () => {
+    expect(state(new Date(finalKickoff + 5 * HOUR))).toEqual({
       inProgressYear: 2026,
-      settledWeek: 18,
+      settledWeek: 16,
     });
-    expect(state(new Date(finalKickoff + 8 * DAY))).toEqual({
+    expect(state(new Date(finalKickoff + 7 * HOUR))).toEqual({
       inProgressYear: null,
       settledWeek: 0,
     });
   });
 
+  // The NFL played 17 weeks then, and fantasy stopped a week short of it.
+  it('ended a season before 2021 at week 16', () => {
+    const at = (week: number, hoursAfter: number, scoringPending: boolean) =>
+      seasonStateFromSchedule({
+        year: 2020,
+        lastKickoffByWeek: schedule(allWeeks),
+        scoringPending,
+        now: new Date(
+          schedule([week])[0].lastKickoff.getTime() + hoursAfter * HOUR,
+        ),
+      });
+
+    expect(at(17, 7, true)).toEqual({ inProgressYear: 2020, settledWeek: 16 });
+    expect(at(16, 7, false)).toEqual({ inProgressYear: null, settledWeek: 0 });
+  });
+
   it('keeps the season open while side-game scoring is pending', () => {
     expect(state(new Date(finalKickoff + 30 * DAY), allWeeks, true)).toEqual({
       inProgressYear: 2026,
-      settledWeek: 18,
+      settledWeek: 17,
     });
   });
 

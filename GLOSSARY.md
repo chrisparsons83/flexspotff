@@ -98,6 +98,10 @@ mirrors. _Avoid_: calendar week, game week
 **Stat correction**: A change Sleeper makes to a player's points for an NFL week
 after its games have ended. _Avoid_: rescore, adjustment, resync
 
+**In progress** (of a season): Still being played, or played out with side game
+weeks left to score. Its titles are not awarded until it ends. _Avoid_: current,
+active
+
 ## Sleeper sync
 
 **Live Week**: The NFL week Sleeper has not finished scoring yet, meaning the
