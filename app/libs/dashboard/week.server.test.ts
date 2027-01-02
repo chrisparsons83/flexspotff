@@ -49,6 +49,16 @@ describe('DFS Survivor on the dashboard at the end of the season', () => {
     });
   });
 
+  it('still shows the projected score while the game is closed', async () => {
+    await seeded.enterWeek17('sunday');
+    await seeded.playSunday(21.5);
+
+    expect(await dfsRow(BEFORE_LAST_KICKOFF, false)).toMatchObject({
+      entry: '21.50 / 21.5',
+      enterHref: null,
+    });
+  });
+
   it('keeps week 17’s projected score in week 18, until it is scored', async () => {
     await seeded.enterWeek17('sunday');
     await seeded.playSunday(21.5);

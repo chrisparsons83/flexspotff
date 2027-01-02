@@ -48,6 +48,13 @@ export const DFS_SURVIVOR_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 /** Weeks 1-17; DFS Survivor does not run through the NFL playoffs. */
 export const DFS_SURVIVOR_LAST_WEEK = 17;
 
+/**
+ * The current NFL week is the earliest with a game still to kick off, so past
+ * DFS Survivor's last week every game of its season has kicked off.
+ */
+export const isPastDfsSurvivorSeason = (currentWeek: number) =>
+  currentWeek > DFS_SURVIVOR_LAST_WEEK;
+
 export function isDfsSurvivorSlot(value: string): value is DfsSurvivorSlot {
   return (DFS_SURVIVOR_SLOTS as readonly string[]).includes(value);
 }

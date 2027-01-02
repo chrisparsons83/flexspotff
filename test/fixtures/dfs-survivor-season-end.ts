@@ -6,7 +6,7 @@ import { prisma } from '~/db.server';
 import { createDfsSurvivorYear } from '~/models/dfssurvivoryear.server';
 import { truncateDB } from '~/utils/vitest';
 
-export const YEAR = 2026;
+const YEAR = 2026;
 
 /** Monday afternoon of week 17: its last game has yet to kick off. */
 export const BEFORE_LAST_KICKOFF = new Date('2027-01-04T18:00:00Z');
